@@ -5,18 +5,39 @@ const menu = $('.menu')
 menu.addEventListener('click', () => {
   menu.setAttribute('aria-expanded', menu.getAttribute('aria-expanded') !== 'true')
 })
-// "Contact" on the home page only scrolls, so the open menu has to close itself
+// "Services" and "Contact Us" only scroll on the home page, so the open menu has to close itself
 $('#nav').addEventListener('click', () => menu.setAttribute('aria-expanded', false))
 
-// Gallery: tabs. Photos marked data-extra stay out of "All" on the home page.
+$('.search').addEventListener('toggle', e => { if (e.target.open) $('input', e.target).focus() })
+
+// FAQ: questions that match the header search
+const query = new URLSearchParams(location.search).get('q')?.trim()
+const found = $('.found')
+if (query && found) {
+  const words = query.toLowerCase().split(/\s+/)
+  const questions = $$('.faq details')
+  const hits = questions.filter(d => words.every(w => d.textContent.toLowerCase().includes(w)))
+  if (hits.length) {
+    questions.forEach(d => { d.hidden = !hits.includes(d) })
+    hits[0].open = true
+    found.innerHTML = 'Showing answers for “<b></b>”. <a href="faq.html">See all questions</a>'
+  } else {
+    found.innerHTML = 'Nothing here about “<b></b>” yet. <a href="index.html#contact">Send us your question</a>'
+  }
+  $('b', found).textContent = query
+  found.hidden = false
+}
+
+// Gallery: tabs. The service cards link straight to one, like gallery.html#decks
 const tiles = $$('.grid a')
 const tabs = $$('.tabs button')
 tabs.forEach(tab => tab.addEventListener('click', () => {
   tabs.forEach(t => t.setAttribute('aria-pressed', t === tab))
-  tiles.forEach(t => {
-    t.hidden = tab.value === 'all' ? 'extra' in t.dataset : t.dataset.cat !== tab.value
-  })
+  tiles.forEach(t => { t.hidden = tab.value !== 'all' && t.dataset.cat !== tab.value })
 }))
+const openTab = () => tabs.find(t => t.value === location.hash.slice(1))?.click()
+addEventListener('hashchange', openTab)
+openTab()
 
 // Gallery: enlarged photo
 const box = $('dialog')
@@ -49,12 +70,12 @@ if (box) {
 }
 
 // shortcut: the form hands the request to the visitor's email app, switch to a form service when requests must arrive without it
-const form = $('form')
+const form = $('.panel form')
 form?.addEventListener('submit', e => {
   e.preventDefault()
   const f = Object.fromEntries(new FormData(form))
   const subject = `Estimate request from ${f.name}`
-  const body = [`Name: ${f.name}`, `Phone: ${f.phone}`, `Email: ${f.email}`, `Type of work: ${f.work}`, '', f.details].join('\n').replaceAll('\n', '\r\n')
+  const body = [`Name: ${f.name}`, `Phone: ${f.phone}`, `Email: ${f.email}`, `Town: ${f.town}`, `Type of work: ${f.work}`, '', f.details].join('\n').replaceAll('\n', '\r\n')
   location.href = `${form.action}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
   $('[role=status]', form).hidden = false
 })
