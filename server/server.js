@@ -5,9 +5,9 @@ import { createServer } from 'node:http'
 import { extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as auth from './auth.js'
-import { photos, requests } from './data.js'
+import { photos, requests, spots } from './data.js'
 import * as panel from './panel.js'
-import { SECTIONS, covers, fill, rooms, shots } from './views.js'
+import { SECTIONS, covers, fill, rooms, shots, swap } from './views.js'
 
 const { ADMIN_EMAIL, ADMIN_HASH, PORT = 3000 } = process.env
 if (!ADMIN_EMAIL || !ADMIN_HASH) throw new Error('ADMIN_EMAIL and ADMIN_HASH are missing. "npm run password" makes a hash.')
@@ -32,6 +32,7 @@ const page = (name, { sent } = {}) => {
   const list = photos.list()
   let body = fill(pages[name], 'login', '<a href="login" rel="nofollow">Login</a>')
   for (const [part, make] of Object.entries({ covers, rooms, shots })) body = fill(body, part, make(list))
+  body = swap(body, spots.list())
   return { type: HTML, cache: 'no-cache', body: sent ? body.replace(/(class="sent"[^>]*) hidden/, '$1') : body }
 }
 
@@ -141,6 +142,21 @@ const routes = {
     return go('/admin/gallery?saved')
   },
 
+  'GET /admin/pages': (req, query) => html(panel.spots(spots.list(), query.has('saved') ? 'Pronto. O site já mostra a mudança.' : '')),
+  'GET /admin/spot': (req, query) => Object.hasOwn(panel.SPOTS, query.get('name')) ? html(panel.spot(query.get('name'), spots.list())) : go('/admin/pages'),
+  'POST /admin/spot': async (req, query) => {
+    const name = query.get('name'), alt = (query.get('alt') ?? '').trim()
+    if (!Object.hasOwn(panel.SPOTS, name) || alt.length > 150) return say(400, 'Essa descrição não serve.')
+    const images = await readImages(req, query.get('sizes'), 1)
+    if (images) spots.put(name, alt, images[0])
+    else if (!spots.describe(name, alt).changes) return say(400, 'Escolha uma foto.')
+    return say(200, 'Saved')
+  },
+  'POST /admin/spot/original': (req, query) => {
+    spots.remove(query.get('name'))
+    return go('/admin/pages?saved')
+  },
+
   'GET /admin/password': (req, query) => html(panel.password('', query.has('ok') ? 'Senha trocada.' : '')),
   'POST /admin/password': async req => {
     const { current = '', next = '', again = '' } = await form(req)
@@ -159,10 +175,13 @@ const respond = async req => {
   const method = req.method === 'HEAD' ? 'GET' : req.method
   if (method === 'POST' && origin && origin !== `https://${host}` && origin !== `http://${host}`) return say(403, 'Blocked')
   if (url.pathname.startsWith('/admin') && !auth.signedIn(req)) return go('/login')
+  const own = method === 'GET' && spots.file(/^\/images\/([a-z\d-]+)\.webp$/.exec(url.pathname)?.[1] ?? '')
+  if (own) return { type: imageType(Buffer.from(own)), body: own, cache: url.searchParams.has('v') ? 'public, max-age=31536000, immutable' : 'no-cache' }
   const [, id, size] = /^\/photos\/(\d+)-(full|tile|thumb)$/.exec(url.pathname) ?? []
   const photo = method === 'GET' && id && photos.file(Number(id), size)
   if (photo) return { type: imageType(Buffer.from(photo)), body: photo, cache: 'public, max-age=31536000, immutable' }
   const file = method === 'GET' && files.get(url.pathname)
+  if (url.pathname === '/style.css' && file) return { ...file, body: swap(file.body.toString(), spots.list()) }
   return file || (await routes[`${method} ${url.pathname}`]?.(req, url.searchParams) ?? html('<!doctype html><title>Page not found</title><p>Page not found. <a href="/">Go to the home page</a>', 404))
 }
 

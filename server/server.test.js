@@ -151,6 +151,28 @@ test('adds, replaces, moves and deletes gallery photos', async () => {
   assert.equal((await get(`/photos/${id}-full?v=2`)).status, 404)
 })
 
+test('replaces a fixed photo of the pages and goes back to the original', async () => {
+  const cookie = await enter(), before = await (await get('/')).text(), style = await (await get('/style.css')).text()
+  assert.equal((await send('/admin/spot?name=hero&alt=New+%24%26+%22deck%22', [image('crew')], cookie)).status, 200)
+  assert.equal((await send('/admin/spot?name=band', [image('faq')], cookie)).status, 200)
+  const page = await (await get('/')).text(), address = /srcset="(images\/hero\.webp\?v=\d+)"/.exec(page)[1]
+  assert.ok(page.includes(`src="${address}" alt="New $&amp; &quot;deck&quot;"`))
+  assert.ok(!page.includes('hero-phone'))
+  assert.deepEqual(Buffer.from(await (await get(`/${address}`)).arrayBuffer()), image('crew'))
+  assert.equal((await (await get('/style.css')).text()).match(/images\/band\.webp\?v=\d+/g).length, 2)
+  assert.equal((await post('/admin/spot?name=hero&alt=Only+words', {}, { cookie })).status, 200)
+  assert.match(await (await get('/')).text(), /alt="Only words"/)
+  assert.ok((await (await get('/')).text()).includes(address), 'new words keep the photo')
+
+  assert.equal((await post('/admin/spot?name=faq&alt=No+photo+yet', {}, { cookie })).status, 400)
+  assert.equal((await send('/admin/spot?name=logo', [image('crew')], cookie)).status, 400)
+  assert.equal((await send('/admin/spot?name=hero', [image('crew')], '')).headers.get('location'), '/login')
+  for (const name of ['hero', 'band']) assert.equal((await post(`/admin/spot/original?name=${name}`, {}, { cookie })).status, 303)
+  assert.equal(await (await get('/')).text(), before)
+  assert.equal(await (await get('/style.css')).text(), style)
+  assert.deepEqual(Buffer.from(await (await get('/images/hero.webp')).arrayBuffer()), image('hero'))
+})
+
 test('refuses files that are not photos and people who are not signed in', async () => {
   const cookie = await enter(), before = await captions(), good = [image('crew'), image('crew'), image('crew')], page = Buffer.from('<script>alert(1)</script>')
   assert.equal((await send('/admin/photo?place=decks&caption=Fake', [page, page, page], cookie)).status, 400)

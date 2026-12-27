@@ -30,7 +30,7 @@ export const login = (error = '', email = '') => `${head('Entrar')}
 </body>
 </html>`
 
-const MENU = { '/admin': 'Pedidos', '/admin/gallery': 'Galeria', '/admin/password': 'Senha' }
+const MENU = { '/admin': 'Pedidos', '/admin/gallery': 'Galeria', '/admin/pages': 'Fotos das páginas', '/admin/password': 'Senha' }
 
 const frame = (path, title, content, message = '') => `${head(title)}
 <body class="panel">
@@ -97,12 +97,13 @@ export const gallery = (photos, message) => frame('/admin/gallery', 'Galeria', O
     </section>`
 }).join('\n'), message)
 
-// Photo on the left, exactly as it will look on the site, and what goes with it on the right
-const photoForm = ({ action, back, image, sizes, fields }) => `    <form class="photo" action="${action}" data-back="${back}" data-sizes="${sizes.join(' ')}">
+// Photo on the left, cut as on the site, and what goes with it on the right
+const photoForm = ({ action, back, now, cut, sizes, fields }) => `    <form class="photo" action="${action}" data-back="${back}" data-sizes="${sizes}">
       <div>
-        <canvas width="${sizes.at(image.size).split('x')[0]}" height="${sizes.at(image.size).split('x')[1]}" role="img" aria-label="Foto como aparece no site" data-image="${image.src ?? ''}"></canvas>
+        ${now ? `<img src="${now}" alt="Foto de agora">` : ''}
+        <canvas width="${cut.split('x')[0]}" height="${cut.split('x')[1]}" role="img" aria-label="Foto nova, como vai aparecer"${now ? ' hidden' : ''}></canvas>
         <label class="slide" hidden>Arraste para escolher a parte que aparece<input type="range" min="0" max="100" value="50"></label>
-        <label class="btn pick">${image.src ? 'Trocar a foto' : 'Escolher a foto'}<input type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <label class="btn pick">${now ? 'Trocar a foto' : 'Escolher a foto'}<input type="file" accept="image/jpeg,image/png,image/webp"></label>
       </div>
       <div class="fields">
         ${fields}
@@ -113,10 +114,11 @@ const photoForm = ({ action, back, image, sizes, fields }) => `    <form class="
 
 export const photo = p => frame('/admin/gallery', p.id ? 'Editar foto' : 'Nova foto', `    <p><a href="/admin/gallery#${esc(p.place)}">Voltar à galeria</a></p>
 ${photoForm({
-  action: `/admin/photo?${p.id ? `id=${p.id}` : ''}`,
-  back: `/admin/gallery?saved#`,
-  image: { src: p.full, size: 1 },
-  sizes: ['1400', '720x480', '300x200'],
+  action: `/admin/photo?id=${p.id ?? 0}`,
+  back: '/admin/gallery?saved#',
+  now: p.tile,
+  cut: '720x480',
+  sizes: '1400 720x480 300x200',
   fields: `<label>Legenda em inglês, aparece embaixo da foto<input name="caption" value="${esc(p.caption)}" maxlength="100" autocomplete="off" required></label>
         <label>Seção<select name="place">${Object.entries(SECTIONS).map(([id, name]) => `<option value="${id}"${id === p.place ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>`,
 })}
@@ -124,3 +126,44 @@ ${p.id ? `    <div class="actions">
       <form method="post" action="/admin/photo/cover?id=${p.id}"><button>Usar como capa da seção</button></form>
       <form method="post" action="/admin/photo/delete?id=${p.id}" data-ask="Apagar esta foto? Não dá para voltar atrás."><button>Apagar a foto</button></form>
     </div>` : ''}`)
+
+// Every photo with a fixed place: where it is, what it is called and the size it is cut to
+export const SPOTS = {
+  hero: ['Página inicial', 'Topo', '1200x1000'],
+  crew: ['Página inicial', 'Bloco About Us', '771x905'],
+  team: ['Página inicial', 'Bloco What We Do', '1000x900'],
+  'card-framing': ['Página inicial', 'Serviço: Framing', '668x444'],
+  'card-decks': ['Página inicial', 'Serviço: Decks & Porches', '668x444'],
+  'card-finish': ['Página inicial', 'Serviço: Finish Carpentry', '668x444'],
+  contact: ['Página inicial', 'Ao lado do formulário', '570x960'],
+  'about-1': ['Página About Us', 'Foto grande', '938x1234'],
+  'about-2': ['Página About Us', 'Foto pequena', '680x742'],
+  faq: ['Página FAQ', 'Foto', '1110x1120'],
+  band: ['Fundo', 'Atrás dos títulos e do formulário', '2400x512'],
+}
+const address = (name, own) => `/images/${name}.webp${own ? `?v=${own.version}` : ''}`
+
+export const spots = (own, message) => frame('/admin/pages', 'Fotos das páginas', Object.entries(Object.groupBy(Object.entries(SPOTS), ([, [group]]) => group)).map(([group, list]) => `    <section>
+      <h2>${group}</h2>
+      <ul class="photos whole">
+        ${list.map(([name, [, label]]) => `<li><a href="/admin/spot?name=${name}"><img src="${address(name, own.find(s => s.name === name))}" alt="" width="300" height="200" loading="lazy">${esc(label)}</a></li>`).join('\n        ')}
+      </ul>
+    </section>`).join('\n'), message)
+
+export const spot = (name, list) => {
+  const [group, label, size] = SPOTS[name], own = list.find(s => s.name === name)
+  return frame('/admin/pages', `${group}: ${esc(label)}`, `    <p><a href="/admin/pages">Voltar às fotos das páginas</a></p>
+${photoForm({
+  action: `/admin/spot?name=${name}`,
+  back: '/admin/pages?saved',
+  now: address(name, own),
+  cut: size,
+  sizes: size,
+  fields: name === 'band' ? '<p>O site escurece esta foto para o título branco aparecer bem.</p>'
+    : `<label>O que aparece na foto, em inglês<input name="alt" value="${esc(own?.alt ?? '')}" maxlength="150" autocomplete="off"></label>
+        <p>Não aparece na página. Serve para o Google e para quem não enxerga.</p>`,
+})}
+${own ? `    <div class="actions">
+      <form method="post" action="/admin/spot/original?name=${name}" data-ask="Voltar para a foto original? A sua foto será apagada."><button>Voltar para a foto original</button></form>
+    </div>` : ''}`)
+}

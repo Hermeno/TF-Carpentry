@@ -44,7 +44,6 @@ if (form) {
     error.hidden = !message
   }
 
-  if (canvas.dataset.image) open(canvas.dataset.image).then(first => { image = first; draw(canvas, width, height) })
   slide.addEventListener('input', () => draw(canvas, width, height))
   pick.addEventListener('change', async () => {
     if (!pick.files.length) return
@@ -54,6 +53,8 @@ if (form) {
       slide.value = 50
       slide.parentElement.hidden = Math.abs(image.naturalWidth / image.naturalHeight - width / height) < .02
       draw(canvas, width, height)
+      canvas.hidden = false
+      $('img')?.remove()
     } catch (problem) {
       pick.value = ''
       say(problem.message)

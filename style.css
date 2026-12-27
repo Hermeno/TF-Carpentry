@@ -83,6 +83,9 @@ h3 { font-weight: 600; font-size: 21px; line-height: 31px; color: var(--wood); }
 .hero h1 + p { max-width: 620px; margin-top: 14px; font-weight: 500; font-size: 17px; line-height: 27px; color: var(--text); }
 .hero .btns { display: flex; gap: 25px; margin-top: 35px; }
 
+/* The owner's own photo: a plain rectangle beside the text, instead of the cutout */
+.hero:has([src*="?v="]) picture img { left: 56%; width: 44%; transform: none; }
+
 /* About block */
 .about { padding: 90px 0; background: linear-gradient(#fff 20%, #fffffff0 60%, #ffffffd6), url(images/plan.svg) center bottom / 1920px 790px no-repeat; }
 .about .wrap { display: grid; grid-template-columns: 514px 1fr; gap: 56px; align-items: center; }
@@ -114,6 +117,8 @@ h3 { font-weight: 600; font-size: 21px; line-height: 31px; color: var(--wood); }
 .kinds svg { flex: none; width: 41px; height: 41px; margin-top: 4px; color: var(--bronze); }
 .kinds strong { display: block; text-indent: 0; font-weight: 600; font-size: 36px; line-height: 38px; }
 .team { position: absolute; left: calc(50% + 80px); bottom: 0; width: min(950px, 50vw - 20px); max-width: none; }
+
+.team[src*="?v="] { left: calc(50% + 130px); width: calc(50vw - 130px); height: 100%; object-fit: cover; }
 
 /* Cards */
 .block { padding: 84px 0 90px; }
@@ -270,7 +275,8 @@ dialog .close { position: absolute; right: 0; top: 0; }
   .reach strong { font-size: 17px; }
   .features .text { width: auto; }
   .features .wrap { padding-bottom: 0; }
-  .team { position: static; width: min(1246px, 100vw); margin: 40px 0 0 calc(50% - 50vw); }
+  .team, .team[src*="?v="] { position: static; width: min(1246px, 100vw); margin: 40px 0 0 calc(50% - 50vw); }
+  .team[src*="?v="] { width: 100vw; height: auto; max-height: 560px; aspect-ratio: 10 / 9; }
   .card h3, .card p { padding-inline: 12px; }
   .panel { grid-template-columns: 1fr 1fr; }
   .panel > img { display: none; }
@@ -313,7 +319,8 @@ dialog .close { position: absolute; right: 0; top: 0; }
   .hero h1 { font-size: clamp(34px, 10vw, 52px); line-height: 1.12; }
   .hero h1 + p { max-width: 540px; margin-top: 12px; font-size: 16px; }
   .hero .btns { gap: 15px; margin-top: 24px; }
-  .hero picture img { position: static; width: 100%; height: auto; max-height: 560px; object-position: top; transform: none; }
+  .hero picture img, .hero:has([src*="?v="]) picture img { position: static; width: 100%; height: auto; max-height: 560px; object-position: top; transform: none; }
+  .hero:has([src*="?v="]) picture img { margin-top: 40px; }
   .reach { flex-direction: column; gap: 28px; margin-top: 40px; }
   .reach span.or { display: none; }
   .reach strong { font-size: clamp(16px, 5.4vw, 20px); }
@@ -345,7 +352,7 @@ dialog .close { position: absolute; right: 0; top: 0; }
   .frames img:last-child { right: 0; }
   .checks { grid-template-columns: 1fr; gap: 8px; }
   .kinds { grid-template-columns: 1fr; gap: 24px; }
-  .team { width: 116vw; margin-left: calc(50% - 56vw); }
+  .team:not([src*="?v="]) { width: 116vw; margin-left: calc(50% - 56vw); }
   .cards { gap: 30px; }
   .card h3, .card p { padding-inline: 25px; }
   .card a { padding-left: 27px; }

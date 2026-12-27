@@ -17,6 +17,7 @@ db.exec(`
     id integer primary key, place text not null, caption text not null, sort integer not null, version integer not null default 1,
     full blob not null, tile blob not null, thumb blob not null
   );
+  create table if not exists spot (name text primary key, alt text not null, version integer not null, image blob not null);
 `)
 
 export const requests = {
@@ -41,6 +42,15 @@ export const photos = {
   replace: (id, [full, tile, thumb]) => db.prepare('update photo set full = ?, tile = ?, thumb = ?, version = version + 1 where id = ?').run(full, tile, thumb, id),
   cover: id => db.prepare('update photo set sort = (select min(sort) - 1 from photo) where id = ?').run(id),
   remove: id => db.prepare('delete from photo where id = ?').run(id),
+}
+
+// Photos with a fixed place on the pages. Only the ones the owner replaced are here, the others come from images/
+export const spots = {
+  list: () => db.prepare('select name, alt, version from spot').all(),
+  file: name => db.prepare('select image from spot where name = ?').get(name)?.image,
+  put: (name, alt, image) => db.prepare('insert into spot values (?, ?, ?, ?) on conflict (name) do update set alt = excluded.alt, version = excluded.version, image = excluded.image').run(name, alt, Date.now(), image),
+  describe: (name, alt) => db.prepare('update spot set alt = ? where name = ?').run(alt, name),
+  remove: name => db.prepare('delete from spot where name = ?').run(name),
 }
 
 // The photos a new site starts with, the same ones as in gallery.html

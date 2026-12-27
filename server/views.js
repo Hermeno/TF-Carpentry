@@ -26,5 +26,14 @@ ${s.photos.map(p => `            <a href="${p.full}"><img src="${p.tile}" alt=""
 export const shots = photos => bySection(photos).filter(s => s.id === 'decks' || s.id === 'interiors').map(s =>
   `<li><a href="gallery.html#${s.id}"><img src="${s.photos[0].thumb}" alt="" width="300" height="200" loading="lazy"><span>${esc(s.photos[0].caption)}<small>${s.name}</small></span></a></li>`).join('\n          ')
 
+// Puts the owner's photos in the fixed places. The address changes with each new photo, so browsers never show an old one
+export const swap = (text, spots) => spots.reduce((page, { name, alt, version }) => {
+  const own = `images/${name}.webp?v=${version}`
+  return page
+    .replace(new RegExp(`(images/${name}\\.webp"[^>]* alt=")[^"]*`), (_, start) => start + esc(alt))
+    .replaceAll(`images/${name}.webp`, own)
+    .replaceAll(name === 'hero' ? 'images/hero-phone.webp' : own, own)
+}, text)
+
 // Replaces what is between <!--name--> and <!--/name-->
 export const fill = (html, name, content) => html.replace(new RegExp(`(<!--${name}-->)[^]*?(<!--/${name}-->)`), (_, open, close) => open + content + close)
