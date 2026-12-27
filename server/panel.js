@@ -1,6 +1,6 @@
 // Pages of the owner's dashboard, in Portuguese
 import { requests as data } from './data.js'
-import { esc } from './views.js'
+import { SECTIONS, bySection, esc } from './views.js'
 
 const head = title => `<!doctype html>
 <html lang="pt-BR">
@@ -30,7 +30,7 @@ export const login = (error = '', email = '') => `${head('Entrar')}
 </body>
 </html>`
 
-const MENU = { '/admin': 'Pedidos', '/admin/password': 'Senha' }
+const MENU = { '/admin': 'Pedidos', '/admin/gallery': 'Galeria', '/admin/password': 'Senha' }
 
 const frame = (path, title, content, message = '') => `${head(title)}
 <body class="panel">
@@ -86,3 +86,41 @@ export const requests = (list, open, message) => frame('/admin', 'Pedidos', list
       </ul>
       ${open ? details(open) : '<p class="empty">Escolha um pedido para ler.</p>'}
     </div>` : `    <p>Nenhum pedido ainda. Quando alguém preencher o formulário do site, o pedido aparece aqui.</p>`, message)
+
+export const gallery = (photos, message) => frame('/admin/gallery', 'Galeria', Object.entries(SECTIONS).map(([id, name]) => {
+  const own = photos.filter(p => p.place === id)
+  return `    <section id="${id}">
+      <h2>${esc(name)} <a href="/admin/photo?place=${id}">Adicionar foto</a></h2>
+      ${own.length ? `<ul class="photos">
+        ${own.map((p, i) => `<li><a href="/admin/photo?id=${p.id}"><img src="${p.thumb}" alt="" width="300" height="200" loading="lazy">${i ? '' : '<b>Capa</b>'}${esc(p.caption)}</a></li>`).join('\n        ')}
+      </ul>` : '<p>Nenhuma foto. Enquanto estiver vazia, esta seção não aparece no site.</p>'}
+    </section>`
+}).join('\n'), message)
+
+// Photo on the left, exactly as it will look on the site, and what goes with it on the right
+const photoForm = ({ action, back, image, sizes, fields }) => `    <form class="photo" action="${action}" data-back="${back}" data-sizes="${sizes.join(' ')}">
+      <div>
+        <canvas width="${sizes.at(image.size).split('x')[0]}" height="${sizes.at(image.size).split('x')[1]}" role="img" aria-label="Foto como aparece no site" data-image="${image.src ?? ''}"></canvas>
+        <label class="slide" hidden>Arraste para escolher a parte que aparece<input type="range" min="0" max="100" value="50"></label>
+        <label class="btn pick">${image.src ? 'Trocar a foto' : 'Escolher a foto'}<input type="file" accept="image/jpeg,image/png,image/webp"></label>
+      </div>
+      <div class="fields">
+        ${fields}
+        <p class="error" role="alert" hidden></p>
+        <button class="btn">Salvar</button>
+      </div>
+    </form>`
+
+export const photo = p => frame('/admin/gallery', p.id ? 'Editar foto' : 'Nova foto', `    <p><a href="/admin/gallery#${esc(p.place)}">Voltar à galeria</a></p>
+${photoForm({
+  action: `/admin/photo?${p.id ? `id=${p.id}` : ''}`,
+  back: `/admin/gallery?saved#`,
+  image: { src: p.full, size: 1 },
+  sizes: ['1400', '720x480', '300x200'],
+  fields: `<label>Legenda em inglês, aparece embaixo da foto<input name="caption" value="${esc(p.caption)}" maxlength="100" autocomplete="off" required></label>
+        <label>Seção<select name="place">${Object.entries(SECTIONS).map(([id, name]) => `<option value="${id}"${id === p.place ? ' selected' : ''}>${esc(name)}</option>`).join('')}</select></label>`,
+})}
+${p.id ? `    <div class="actions">
+      <form method="post" action="/admin/photo/cover?id=${p.id}"><button>Usar como capa da seção</button></form>
+      <form method="post" action="/admin/photo/delete?id=${p.id}" data-ask="Apagar esta foto? Não dá para voltar atrás."><button>Apagar a foto</button></form>
+    </div>` : ''}`)

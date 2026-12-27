@@ -5,9 +5,9 @@ import { createServer } from 'node:http'
 import { extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as auth from './auth.js'
-import { requests } from './data.js'
+import { photos, requests } from './data.js'
 import * as panel from './panel.js'
-import { fill } from './views.js'
+import { SECTIONS, covers, fill, rooms, shots } from './views.js'
 
 const { ADMIN_EMAIL, ADMIN_HASH, PORT = 3000 } = process.env
 if (!ADMIN_EMAIL || !ADMIN_HASH) throw new Error('ADMIN_EMAIL and ADMIN_HASH are missing. "npm run password" makes a hash.')
@@ -29,7 +29,9 @@ const say = (status, body) => ({ status, type: 'text/plain; charset=utf-8', body
 const go = (to, cookie) => ({ status: 303, headers: { Location: to, ...cookie && { 'Set-Cookie': cookie } } })
 
 const page = (name, { sent } = {}) => {
-  const body = fill(pages[name], 'login', '<a href="login" rel="nofollow">Login</a>')
+  const list = photos.list()
+  let body = fill(pages[name], 'login', '<a href="login" rel="nofollow">Login</a>')
+  for (const [part, make] of Object.entries({ covers, rooms, shots })) body = fill(body, part, make(list))
   return { type: HTML, cache: 'no-cache', body: sent ? body.replace(/(class="sent"[^>]*) hidden/, '$1') : body }
 }
 
@@ -42,6 +44,16 @@ const read = async (req, limit) => {
     parts.push(part)
   }
   return Buffer.concat(parts)
+}
+// The browser sends the sizes of a photo one after the other in a single body
+const imageType = file => file.subarray(8, 12).toString('latin1') === 'WEBP' ? 'image/webp' : file.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) ? 'image/jpeg' : null
+const readImages = async (req, sizes, count) => {
+  const body = await read(req, 8_000_000)
+  if (!body.length) return null
+  let end = 0
+  const images = (sizes ?? '').split(',').map(size => body.subarray(end, end += Number(size)))
+  if (images.length !== count || end !== body.length || !images.every(imageType)) throw Object.assign(new Error('Essa foto não abriu. Tente outra.'), { status: 400 })
+  return images
 }
 const form = async req => Object.fromEntries(new URLSearchParams((await read(req, 20_000)).toString()))
 
@@ -103,6 +115,32 @@ const routes = {
     requests.remove(Number(query.get('id')))
     return go('/admin?deleted')
   },
+  'GET /admin/gallery': (req, query) => html(panel.gallery(photos.list(), query.has('saved') ? 'Pronto. O site já mostra a mudança.' : '')),
+  'GET /admin/photo': (req, query) => {
+    const photo = photos.list().find(p => p.id === Number(query.get('id')))
+    return query.has('id') && !photo ? go('/admin/gallery') : html(panel.photo(photo ?? { place: query.get('place'), caption: '' }))
+  },
+  'POST /admin/photo': async (req, query) => {
+    const id = Number(query.get('id')), place = query.get('place') ?? '', caption = (query.get('caption') ?? '').trim()
+    if (!Object.hasOwn(SECTIONS, place) || !caption || caption.length > 100) return say(400, 'Escreva a legenda e escolha a seção.')
+    const images = await readImages(req, query.get('sizes'), 3)
+    if (!id && !images) return say(400, 'Escolha uma foto.')
+    if (!id) photos.add(place, caption, images)
+    else {
+      photos.change(id, place, caption)
+      if (images) photos.replace(id, images)
+    }
+    return say(200, 'Saved')
+  },
+  'POST /admin/photo/cover': (req, query) => {
+    photos.cover(Number(query.get('id')))
+    return go('/admin/gallery?saved')
+  },
+  'POST /admin/photo/delete': (req, query) => {
+    photos.remove(Number(query.get('id')))
+    return go('/admin/gallery?saved')
+  },
+
   'GET /admin/password': (req, query) => html(panel.password('', query.has('ok') ? 'Senha trocada.' : '')),
   'POST /admin/password': async req => {
     const { current = '', next = '', again = '' } = await form(req)
@@ -121,6 +159,9 @@ const respond = async req => {
   const method = req.method === 'HEAD' ? 'GET' : req.method
   if (method === 'POST' && origin && origin !== `https://${host}` && origin !== `http://${host}`) return say(403, 'Blocked')
   if (url.pathname.startsWith('/admin') && !auth.signedIn(req)) return go('/login')
+  const [, id, size] = /^\/photos\/(\d+)-(full|tile|thumb)$/.exec(url.pathname) ?? []
+  const photo = method === 'GET' && id && photos.file(Number(id), size)
+  if (photo) return { type: imageType(Buffer.from(photo)), body: photo, cache: 'public, max-age=31536000, immutable' }
   const file = method === 'GET' && files.get(url.pathname)
   return file || (await routes[`${method} ${url.pathname}`]?.(req, url.searchParams) ?? html('<!doctype html><title>Page not found</title><p>Page not found. <a href="/">Go to the home page</a>', 404))
 }

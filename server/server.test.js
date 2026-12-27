@@ -114,3 +114,51 @@ test('works without JavaScript and pages through old requests', async () => {
   assert.doesNotMatch(first, /Number 1</)
   assert.match(await (await get(older, cookie)).text(), /Number 1</)
 })
+
+const image = name => readFileSync(new URL(`../images/${name}.webp`, import.meta.url))
+const send = (path, images, cookie) => fetch(`${SITE}${path}&sizes=${images.map(i => i.length)}`, { method: 'POST', headers: { cookie }, body: Buffer.concat(images), redirect: 'manual' })
+const captions = async () => [...(await (await get('/gallery.html')).text()).matchAll(/height="640" loading="lazy">([^<]+)<\/a>/g)].map(found => found[1])
+
+test('starts with the same pages as the plain HTML files', async () => {
+  const plain = text => text.replace(/<!--login-->.*?<!--\/login-->/, '<!--login--><!--/login-->').replace(/(src|href)="(images\/(thumb-)?(framing|deck|interior|exterior)-\d\.webp|\/photos\/[^"]+)"/g, '$1=""')
+  for (const name of ['index', 'about', 'gallery', 'faq']) assert.equal(plain(await (await get(`/${name}.html`)).text()), plain(readFileSync(new URL(`../${name}.html`, import.meta.url), 'utf8')), name)
+})
+
+test('adds, replaces, moves and deletes gallery photos', async () => {
+  const cookie = await enter(), before = await captions(), caption = 'Deck <i>$& $1</i> & "stairs"'
+  const add = await send(`/admin/photo?place=decks&caption=${encodeURIComponent(caption)}`, [image('crew'), image('contact'), image('faq')], cookie)
+  assert.equal(add.status, 200)
+  const page = await (await get('/gallery.html')).text()
+  const [, id] = /\/photos\/(\d+)-tile\?v=1"[^>]*>Deck &lt;i&gt;\$&amp; \$1&lt;\/i&gt; &amp; &quot;stairs&quot;</.exec(page)
+  assert.equal((await captions()).indexOf(page.match(/Deck &lt;i[^<]*/)[0]), 6, 'goes to the end of its section')
+  for (const [size, name] of [['full', 'crew'], ['tile', 'contact'], ['thumb', 'faq']]) {
+    const file = await get(`/photos/${id}-${size}?v=1`)
+    assert.equal(file.headers.get('content-type'), 'image/webp')
+    assert.deepEqual(Buffer.from(await file.arrayBuffer()), image(name))
+  }
+
+  await post(`/admin/photo/cover?id=${id}`, {}, { cookie })
+  assert.match(await (await get('/')).text(), new RegExp(`gallery.html#decks"><img src="/photos/${id}-tile\\?v=1"`))
+
+  assert.equal((await send(`/admin/photo?id=${id}&place=exteriors&caption=Moved`, [image('team'), image('team'), image('team')], cookie)).status, 200)
+  assert.equal((await captions()).at(-1), 'Moved')
+  assert.match(await (await get('/gallery.html')).text(), new RegExp(`/photos/${id}-full\\?v=2`))
+  assert.equal((await post(`/admin/photo?id=${id}&place=exteriors&caption=Only+words`, {}, { cookie })).status, 200)
+  assert.deepEqual(Buffer.from(await (await get(`/photos/${id}-full?v=2`)).arrayBuffer()), image('team'))
+
+  await post(`/admin/photo/delete?id=${id}`, {}, { cookie })
+  assert.deepEqual(await captions(), before)
+  assert.equal((await get(`/photos/${id}-full?v=2`)).status, 404)
+})
+
+test('refuses files that are not photos and people who are not signed in', async () => {
+  const cookie = await enter(), before = await captions(), good = [image('crew'), image('crew'), image('crew')], page = Buffer.from('<script>alert(1)</script>')
+  assert.equal((await send('/admin/photo?place=decks&caption=Fake', [page, page, page], cookie)).status, 400)
+  assert.equal((await send('/admin/photo?place=decks&caption=Two', good.slice(1), cookie)).status, 400)
+  assert.equal((await send('/admin/photo?place=constructor&caption=Place', good, cookie)).status, 400)
+  assert.equal((await send('/admin/photo?place=decks&caption=+', good, cookie)).status, 400)
+  assert.equal((await post('/admin/photo?place=decks&caption=Empty', {}, { cookie })).status, 400)
+  assert.equal((await send('/admin/photo?place=decks&caption=Stranger', good, '')).headers.get('location'), '/login')
+  await send('/admin/photo?place=decks&caption=Huge', [Buffer.concat([image('crew'), Buffer.alloc(9_000_000)])], cookie).then(answer => assert.equal(answer.status, 413), () => {})
+  assert.deepEqual(await captions(), before)
+})
