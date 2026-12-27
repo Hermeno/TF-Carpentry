@@ -45,12 +45,36 @@ input:focus { border-color: var(--walnut); }
 .panel .logo { margin: 0 25px 30px; }
 .panel .logo img { width: 150px; }
 .panel nav { margin-bottom: auto; }
-.panel > header :is(nav a, nav + a, button) { display: flex; justify-content: space-between; width: 100%; padding: 10px 25px; border-left: 4px solid transparent; text-decoration: none; }
+.panel > header :is(nav a, nav + a, button) { display: flex; justify-content: space-between; gap: 9px; width: 100%; padding: 10px 25px; border-left: 4px solid transparent; text-decoration: none; }
 .panel > header :is(nav a, nav + a, button):hover { background: var(--walnut); }
 .panel nav [aria-current] { border-color: var(--bronze); font-weight: 600; background: var(--walnut); }
 .panel main { display: grid; gap: 28px; align-content: start; width: 100%; max-width: 1180px; padding: 40px; }
 .fields { display: grid; gap: 20px; max-width: 400px; }
 .fields .btn { justify-self: start; }
+
+.panel nav b { min-width: 24px; padding: 0 7px; text-align: center; font-weight: 600; font-size: 13px; background: var(--bronze); }
+
+/* Requests: the list and the one being read */
+.mail { display: grid; grid-template-columns: 340px 1fr; min-height: calc(100vh - 146px); border: 1px solid var(--beige); }
+.mail ul { border-right: 1px solid var(--beige); }
+.mail li a { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 13px 18px; border-bottom: 1px solid var(--beige); border-left: 4px solid transparent; font-size: 14px; text-decoration: none; }
+.mail li a:hover { background: var(--ivory); }
+.mail li [aria-current] { border-left-color: var(--bronze); background: var(--ivory); }
+.mail li strong { font-weight: 500; font-size: 15px; overflow-wrap: anywhere; }
+.mail li .new strong { font-weight: 600; color: var(--wood); }
+.mail li .new strong::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 8px; background: var(--bronze); }
+.mail time, .mail li span, article > p { font-size: 13px; color: var(--soft); }
+.mail li span { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.empty { place-self: center; padding: 60px 20px; color: var(--soft); }
+article { min-width: 0; padding: 26px 32px 32px; }
+article h2 { font-weight: 600; font-size: 22px; line-height: 32px; overflow-wrap: anywhere; color: var(--wood); }
+.back { display: none; }
+dl { display: grid; grid-template-columns: 100px 1fr; margin-top: 22px; border-top: 1px solid var(--beige); }
+dt, dd { padding: 9px 0; border-bottom: 1px solid var(--beige); overflow-wrap: anywhere; }
+dt { color: var(--soft); }
+article .words { margin: 22px 0 28px; font-size: 15px; line-height: 25px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--coal); }
+.actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 15px; }
+.actions button { text-decoration: underline; }
 
 @media (max-width: 799px) {
   .login { grid-template: auto 1fr / 1fr; }
@@ -65,4 +89,10 @@ input:focus { border-color: var(--walnut); }
   .panel > header :is(nav a, nav + a, button) { width: auto; padding: 10px 15px; border: 0; border-bottom: 4px solid transparent; white-space: nowrap; }
   .panel nav [aria-current] { border-color: var(--bronze); }
   .panel main { padding: 25px 15px 40px; }
+  .mail { grid-template-columns: 1fr; min-height: 0; }
+  dl { grid-template-columns: 82px 1fr; }
+  .mail ul { border-right: 0; }
+  .mail.reading ul, .mail:not(.reading) .empty { display: none; }
+  .back { display: block; margin-bottom: 14px; }
+  article { padding: 20px 18px 25px; }
 }

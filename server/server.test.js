@@ -73,3 +73,44 @@ test('changes the password and closes the other sessions', async () => {
   process.env.ADMIN_HASH = await auth.hash(PASSWORD)
   assert.ok(await enter(), 'a new ADMIN_HASH resets the password')
 })
+
+const joe = { name: 'Joe <b>O’Neil</b> & Sons', email: 'joe@example.com', phone: '203-555-0100', town: 'Naugatuck', work: 'Deck or porch', details: 'Line one\nLine "two"' }
+
+test('a request from the site shows up in the dashboard', async () => {
+  const cookie = await enter()
+  assert.match(await (await get('/admin', cookie)).text(), /Nenhum pedido ainda/)
+  assert.equal((await post('/requests', joe)).status, 200)
+  const list = await (await get('/admin', cookie)).text()
+  assert.match(list, /Joe &lt;b&gt;O’Neil&lt;\/b&gt; &amp; Sons/)
+  assert.match(list, /Pedidos <b>1<\/b>/)
+  const open = await (await get('/admin?id=1', cookie)).text()
+  assert.match(open, /href="tel:2035550100"/)
+  assert.match(open, /Line one\nLine &quot;two&quot;/)
+  assert.doesNotMatch(open, /<b>O’Neil|Pedidos <b>/)
+  assert.equal((await post('/admin/request/delete?id=1', {})).headers.get('location'), '/login', 'only the owner deletes')
+  assert.equal((await post('/admin/request/delete?id=1', {}, { cookie })).status, 303)
+  assert.match(await (await get('/admin?id=1', cookie)).text(), /Nenhum pedido ainda/)
+})
+
+test('refuses incomplete, oversized and automatic requests', async () => {
+  const cookie = await enter(), ip = '10.0.0.3'
+  for (const wrong of [{ name: ' ' }, { email: 'joe' }, { phone: '' }, { details: 'x'.repeat(1001) }]) assert.equal((await post('/requests', { ...joe, ...wrong }, { ip })).status, 400, JSON.stringify(wrong).slice(0, 40))
+  assert.equal((await post('/requests', { ...joe, website: 'http://spam.example' }, { ip })).status, 200)
+  assert.match(await (await get('/admin', cookie)).text(), /Nenhum pedido ainda/)
+  for (let i = 0; i < 4; i++) assert.equal((await post('/requests', joe, { ip })).status, 200)
+  assert.equal((await post('/requests', joe, { ip })).status, 429)
+  assert.equal((await post('/requests', joe, { ip, origin: 'https://example.net' })).status, 403)
+  await post('/requests', { ...joe, details: 'x'.repeat(30_000) }, { ip }).then(answer => assert.equal(answer.status, 413), () => {})
+})
+
+test('works without JavaScript and pages through old requests', async () => {
+  const cookie = await enter()
+  const answer = await post('/requests', joe, { ip: '10.0.0.4', accept: 'text/html' })
+  assert.equal(answer.headers.get('location'), '/?sent#contact')
+  assert.match(await (await get('/?sent')).text(), /<p class="sent" role="status" tabindex="-1">/)
+  for (let i = 0; i < 52; i++) await post('/requests', { ...joe, name: `Number ${i}` }, { ip: `10.0.1.${i}` })
+  const first = await (await get('/admin', cookie)).text(), older = /href="(\/admin\?before=\d+)"/.exec(first)[1]
+  assert.match(first, /Number 51/)
+  assert.doesNotMatch(first, /Number 1</)
+  assert.match(await (await get(older, cookie)).text(), /Number 1</)
+})

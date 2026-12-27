@@ -1,4 +1,5 @@
 // Pages of the owner's dashboard, in Portuguese
+import { requests as data } from './data.js'
 import { esc } from './views.js'
 
 const head = title => `<!doctype html>
@@ -10,6 +11,7 @@ const head = title => `<!doctype html>
   <title>${title} | TF Carpentry</title>
   <link rel="icon" href="/images/icon.png">
   <link rel="stylesheet" href="/panel.css">
+  <script src="/panel.browser.js" defer></script>
 </head>`
 
 export const login = (error = '', email = '') => `${head('Entrar')}
@@ -28,14 +30,14 @@ export const login = (error = '', email = '') => `${head('Entrar')}
 </body>
 </html>`
 
-const MENU = { '/admin/password': 'Senha' }
+const MENU = { '/admin': 'Pedidos', '/admin/password': 'Senha' }
 
-export const frame = (path, title, content, message = '') => `${head(title)}
+const frame = (path, title, content, message = '') => `${head(title)}
 <body class="panel">
   <header>
     <a class="logo" href="/admin"><img src="/images/logo-white.png" alt="TF Carpentry" width="1099" height="426"></a>
     <nav>
-      ${Object.entries(MENU).map(([to, name]) => `<a href="${to}"${to === path ? ' aria-current="page"' : ''}>${name}</a>`).join('\n      ')}
+      ${Object.entries(MENU).map(([to, name]) => `<a href="${to}"${to === path ? ' aria-current="page"' : ''}>${name}${to === '/admin' && data.unseen() ? ` <b>${data.unseen()}</b>` : ''}</a>`).join('\n      ')}
     </nav>
     <a href="/">Ver o site</a>
     <form method="post" action="/logout"><button>Sair</button></form>
@@ -55,3 +57,32 @@ export const password = (error = '', message = '') => frame('/admin/password', '
       <label>Senha nova outra vez<input name="again" type="password" autocomplete="new-password" minlength="10" maxlength="100" required></label>
       <button class="btn">Trocar a senha</button>
     </form>`, message)
+
+const when = (at, style) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/New_York', timeStyle: 'short', dateStyle: style }).format(new Date(at))
+
+const details = r => `<article>
+        <p class="back"><a href="/admin">Voltar à lista</a></p>
+        <h2>${esc(r.name)}</h2>
+        <p>Recebido em ${when(r.at, 'long')}, horário de Connecticut</p>
+        <dl>
+          <dt>Telefone</dt><dd><a href="tel:${esc(r.phone.replace(/[^+\d]/g, ''))}">${esc(r.phone)}</a></dd>
+          <dt>E-mail</dt><dd><a href="mailto:${esc(encodeURIComponent(r.email).replace('%40', '@'))}">${esc(r.email)}</a></dd>
+          <dt>Cidade</dt><dd>${esc(r.town)}</dd>
+          <dt>Serviço</dt><dd>${esc(r.work)}</dd>
+        </dl>
+        <p class="words" lang="en">${esc(r.details)}</p>
+        <div class="actions">
+          <a class="btn" href="mailto:${esc(encodeURIComponent(r.email).replace('%40', '@'))}?subject=${encodeURIComponent('Your estimate request | TF Carpentry')}">Responder por e-mail</a>
+          <form method="post" action="/admin/request/delete?id=${r.id}" data-ask="Apagar o pedido de ${esc(r.name)}? Não dá para voltar atrás."><button>Apagar</button></form>
+        </div>
+      </article>`
+
+export const requests = (list, open, message) => frame('/admin', 'Pedidos', list.length || open ? `    <div class="mail${open ? ' reading' : ''}">
+      <ul>
+        ${list.slice(0, 50).map(r => `<li><a href="/admin?id=${r.id}"${r.id === open?.id ? ' aria-current="true"' : ''}${r.seen ? '' : ' class="new"'}>
+          <strong>${esc(r.name)}</strong> <time datetime="${r.at}">${when(r.at, 'short')}</time>
+          <span>${esc(r.work)}, ${esc(r.town)}</span></a></li>`).join('\n        ')}
+        ${list.length > 50 ? `<li><a href="/admin?before=${list[49].id}">Ver pedidos mais antigos</a></li>` : ''}
+      </ul>
+      ${open ? details(open) : '<p class="empty">Escolha um pedido para ler.</p>'}
+    </div>` : `    <p>Nenhum pedido ainda. Quando alguém preencher o formulário do site, o pedido aparece aqui.</p>`, message)

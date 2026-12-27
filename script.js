@@ -54,13 +54,29 @@ if (box) {
   })
 }
 
-// shortcut: the form hands the request to the visitor's email app, switch to a form service when requests must arrive without it
+// Estimate request: saved on the site. If that fails, it opens in the visitor's email app so it isn't lost
 const form = $('.panel form')
-form?.addEventListener('submit', e => {
+form?.addEventListener('submit', async e => {
   e.preventDefault()
+  const say = message => {
+    $$('.sent, .retry, .unsent', form).forEach(p => { p.hidden = p !== message })
+    message.focus()
+  }
+  const button = $('.btn', form)
+  button.disabled = true
+  const reply = await fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)) }).catch(() => ({}))
+  button.disabled = false
+  if (reply.ok) {
+    form.reset()
+    return say($('.sent', form))
+  }
+  if (reply.status === 400 || reply.status === 429) {
+    $('.retry', form).textContent = await reply.text()
+    return say($('.retry', form))
+  }
   const f = Object.fromEntries(new FormData(form))
   const subject = `Estimate request from ${f.name}`
   const body = [`Name: ${f.name}`, `Phone: ${f.phone}`, `Email: ${f.email}`, `Town: ${f.town}`, `Type of work: ${f.work}`, '', f.details].join('\n').replaceAll('\n', '\r\n')
-  location.href = `${form.action}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
-  $('[role=status]', form).hidden = false
+  location.href = `mailto:${$('.unsent', form).dataset.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  say($('.unsent', form))
 })

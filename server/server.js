@@ -5,6 +5,7 @@ import { createServer } from 'node:http'
 import { extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as auth from './auth.js'
+import { requests } from './data.js'
 import * as panel from './panel.js'
 import { fill } from './views.js'
 
@@ -19,7 +20,7 @@ const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; char
 const files = new Map()
 const publish = (path, file, cache) => TYPES[extname(file)] && files.set(path, { type: TYPES[extname(file)], body: readFileSync(ROOT + file), cache })
 for (const name of ['style.css', 'script.js']) publish(`/${name}`, name, 'no-cache')
-for (const name of ['panel.css']) publish(`/${name}`, `server/${name}`, 'no-cache')
+for (const name of ['panel.css', 'panel.browser.js']) publish(`/${name}`, `server/${name}`, 'no-cache')
 for (const folder of ['images', 'fonts']) for (const name of readdirSync(ROOT + folder)) publish(`/${folder}/${name}`, `${folder}/${name}`, 'public, max-age=86400')
 const pages = Object.fromEntries(['index', 'about', 'gallery', 'faq'].map(name => [name, readFileSync(`${ROOT}${name}.html`, 'utf8')]))
 
@@ -27,7 +28,10 @@ const html = (body, status = 200) => ({ status, type: HTML, body })
 const say = (status, body) => ({ status, type: 'text/plain; charset=utf-8', body })
 const go = (to, cookie) => ({ status: 303, headers: { Location: to, ...cookie && { 'Set-Cookie': cookie } } })
 
-const page = name => ({ type: HTML, cache: 'no-cache', body: fill(pages[name], 'login', '<a href="login" rel="nofollow">Login</a>') })
+const page = (name, { sent } = {}) => {
+  const body = fill(pages[name], 'login', '<a href="login" rel="nofollow">Login</a>')
+  return { type: HTML, cache: 'no-cache', body: sent ? body.replace(/(class="sent"[^>]*) hidden/, '$1') : body }
+}
 
 const read = async (req, limit) => {
   const parts = []
@@ -52,15 +56,28 @@ const tooMany = (key, max, minutes) => {
 setInterval(() => attempts.forEach((times, key) => { if (times.at(-1) < Date.now() - 3_600_000) attempts.delete(key) }), 600_000).unref()
 const visitor = req => req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress
 
+// The same limits as the form on the home page
+const LIMITS = { name: 80, email: 120, phone: 30, town: 60, work: 60, details: 1000 }
+
 const cookie = (req, { token, seconds }) =>
   `session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`
 
 const routes = {
-  'GET /': () => page('index'),
+  'GET /': (req, query) => page('index', { sent: query.has('sent') }),
   'GET /index.html': () => page('index'),
   'GET /about.html': () => page('about'),
   'GET /gallery.html': () => page('gallery'),
   'GET /faq.html': () => page('faq'),
+
+  'POST /requests': async req => {
+    const { website, ...sent } = await form(req)
+    const wanted = Object.fromEntries(Object.keys(LIMITS).map(key => [key, (sent[key] ?? '').trim()]))
+    const wrong = Object.entries(LIMITS).some(([key, max]) => !wanted[key] || wanted[key].length > max) || !/^[^\s@]+@[^\s@]+$/.test(wanted.email)
+    if (wrong) return say(400, 'Please fill in every field and check your email address.')
+    if (tooMany(`request ${visitor(req)}`, 5, 60) || requests.today() >= 300) return say(429, 'We can’t take another request online right now. Please call (267) 345-3627.')
+    if (!website) requests.add(wanted)          // only robots fill in the hidden "website" field
+    return req.headers.accept?.includes('text/html') ? go('/?sent#contact') : say(200, 'Saved')       // a browser without JavaScript asks for a page
+  },
 
   'GET /login': req => auth.signedIn(req) ? go('/admin') : html(panel.login()),
   'POST /login': async req => {
@@ -77,7 +94,15 @@ const routes = {
     return go('/login', cookie(req, { token: '', seconds: 0 }))
   },
 
-  'GET /admin': () => go('/admin/password'),
+  'GET /admin': (req, query) => {
+    const open = query.has('id') && requests.open(Number(query.get('id')))
+    const list = requests.list(Number(query.get('before')) || Number.MAX_SAFE_INTEGER)
+    return html(panel.requests(list, open, query.has('deleted') ? 'Pedido apagado.' : ''))
+  },
+  'POST /admin/request/delete': (req, query) => {
+    requests.remove(Number(query.get('id')))
+    return go('/admin?deleted')
+  },
   'GET /admin/password': (req, query) => html(panel.password('', query.has('ok') ? 'Senha trocada.' : '')),
   'POST /admin/password': async req => {
     const { current = '', next = '', again = '' } = await form(req)
