@@ -112,7 +112,7 @@ main > .actions { max-width: 620px; padding-top: 18px; border-top: 1px solid var
   .panel .logo { margin: 0 auto 12px 15px; }
   .panel .logo img { width: 105px; }
   .panel nav { order: 1; display: flex; width: 100%; margin: 0; overflow-x: auto; border-top: 1px solid var(--walnut); }
-  .panel > header :is(nav a, nav + a, button) { width: auto; padding: 10px 15px; border: 0; border-bottom: 4px solid transparent; white-space: nowrap; }
+  .panel > header :is(nav a, nav + a, button) { width: auto; padding: 10px 12px; border: 0; border-bottom: 4px solid transparent; white-space: nowrap; }
   .panel nav [aria-current] { border-color: var(--bronze); }
   .panel main { padding: 25px 15px 40px; }
   .mail { grid-template-columns: 1fr; min-height: 0; }

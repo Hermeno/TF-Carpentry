@@ -30,7 +30,7 @@ export const login = (error = '', email = '') => `${head('Entrar')}
 </body>
 </html>`
 
-const MENU = { '/admin': 'Pedidos', '/admin/gallery': 'Galeria', '/admin/pages': 'Fotos das páginas', '/admin/password': 'Senha' }
+const MENU = { '/admin': 'Pedidos', '/admin/gallery': 'Galeria', '/admin/pages': 'Páginas', '/admin/password': 'Senha' }
 
 const frame = (path, title, content, message = '') => `${head(title)}
 <body class="panel">

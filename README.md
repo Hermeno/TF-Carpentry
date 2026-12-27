@@ -6,7 +6,7 @@ Site da TF Carpentry, em Waterbury, Connecticut, com login e painel para o dono.
 
 HTML, CSS e JavaScript puros: `index.html`, `about.html`, `gallery.html` e `faq.html`.
 
-- **Fotos:** trocam-se no painel, em Galeria e em Fotos das páginas. O painel corta a foto, deixa leve e tira a localização que o celular grava nela.
+- **Fotos:** trocam-se no painel, em Galeria e em Páginas. O painel corta a foto, deixa leve e tira a localização que o celular grava nela.
 - **Fotos atuais:** são do Pexels e do Unsplash, com uso comercial livre, e servem de exemplo até chegarem as da empresa.
 - **Formulário:** o pedido fica guardado e aparece no painel, em Pedidos. Se o servidor não responder, abre o e-mail do visitante já preenchido, para o pedido não se perder.
 - **Fonte:** Poppins, com a licença em `fonts/OFL.txt`.
