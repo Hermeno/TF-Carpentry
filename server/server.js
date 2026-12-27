@@ -5,7 +5,7 @@ import { createServer } from 'node:http'
 import { extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import * as auth from './auth.js'
-import { photos, requests, spots } from './data.js'
+import { photos, requests, spots, trial } from './data.js'
 import * as panel from './panel.js'
 import { SECTIONS, covers, fill, rooms, shots, swap } from './views.js'
 
@@ -190,6 +190,7 @@ const SECURITY = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Strict-Transport-Security': 'max-age=31536000',
   'X-Content-Type-Options': 'nosniff',
+  ...trial && { 'X-Robots-Tag': 'noindex' },
 }
 
 export const server = createServer(async (req, res) => {
@@ -198,7 +199,7 @@ export const server = createServer(async (req, res) => {
     return say(error.status ?? 500, error.status ? error.message : 'Something went wrong. Please try again.')
   })
   const etag = cache !== 'no-store' && `"${createHash('sha1').update(body).digest('base64url')}"`
-  const same = etag && req.headers['if-none-match'] === etag
+  const same = etag && req.headers['if-none-match']?.replace('W/', '') === etag       // proxies that compress the page add W/
   res.writeHead(same ? 304 : status, { ...SECURITY, 'Cache-Control': cache, ...type && { 'Content-Type': type }, ...etag && { ETag: etag }, ...headers })
   res.end(same ? undefined : body)
 })

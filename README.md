@@ -20,5 +20,5 @@ Fica em `server/`, em Node 24, sem nada para instalar. Serve o site e o painel, 
 3. `npm test` confere tudo.
 
 - `ADMIN_EMAIL` e `ADMIN_HASH`: login do painel. Ficam só no servidor, nunca neste repositório, que é público.
-- `DATA_DIR`: pasta onde o servidor guarda os dados. Tem de ficar num disco que não se apaga.
+- `DATA_DIR`: pasta onde o servidor guarda os dados. Tem de ficar num disco que não se apaga. Na Render sem disco, tudo se apaga quando o servidor fica parado: serve só para teste, e o painel avisa.
 - **Perdeu a senha?** Rode `npm run password` outra vez e troque o `ADMIN_HASH` no servidor.

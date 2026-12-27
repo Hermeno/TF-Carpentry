@@ -23,7 +23,7 @@ test('serves the site, and nothing else from the folder', async () => {
   for (const path of ['/server/server.js', '/package.json', '/README.md', '/.git/config', '/images/../package.json', '/images/%2e%2e/package.json', '/data/site.db', '/constructor']) assert.equal((await get(path)).status, 404, path)
   const page = await get('/')
   assert.match(await page.text(), /<a href="login" rel="nofollow">Login<\/a>/)
-  assert.equal((await fetch(SITE, { headers: { 'if-none-match': page.headers.get('etag') } })).status, 304)
+  for (const mark of ['', 'W/']) assert.equal((await fetch(SITE, { headers: { 'if-none-match': mark + page.headers.get('etag') } })).status, 304)
   assert.match(page.headers.get('content-security-policy'), /default-src 'self'/)
 })
 

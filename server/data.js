@@ -1,6 +1,8 @@
 import { mkdirSync, readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 
+// On Render without a disk (DATA_DIR) everything is erased each time the server rests: good for a trial, not for real customers
+export const trial = Boolean(process.env.RENDER && !process.env.DATA_DIR)
 const folder = process.env.DATA_DIR || 'data'
 mkdirSync(folder, { recursive: true })
 

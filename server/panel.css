@@ -29,7 +29,7 @@ h1 { font-weight: 600; font-size: 28px; line-height: 38px; color: var(--wood); }
 label { display: block; font-weight: 500; font-size: 14px; }
 input, select { display: block; width: 100%; height: 48px; margin-top: 6px; padding: 0 14px; border: 1px solid rgb(100 59 33 / .55); font-weight: 400; font-size: 15px; background: #fff; }
 input:focus, select:focus { border-color: var(--walnut); }
-.error, .message { padding: 11px 16px; border-left: 4px solid var(--bronze); background: var(--ivory); }
+.error, .message, .note { padding: 11px 16px; border-left: 4px solid var(--bronze); background: var(--ivory); }
 
 .message { position: sticky; top: 0; z-index: 1; }       /* stays in sight when the page opens further down */
 

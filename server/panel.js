@@ -1,5 +1,5 @@
 // Pages of the owner's dashboard, in Portuguese
-import { requests as data } from './data.js'
+import { requests as data, trial } from './data.js'
 import { SECTIONS, bySection, esc } from './views.js'
 
 const head = title => `<!doctype html>
@@ -43,6 +43,7 @@ const frame = (path, title, content, message = '') => `${head(title)}
     <form method="post" action="/logout"><button>Sair</button></form>
   </header>
   <main>
+    ${trial ? '<p class="note">Versão de teste: os pedidos e as fotos se apagam quando o servidor fica parado.</p>' : ''}
     <h1>${title}</h1>
     ${message && `<p class="message" role="status">${message}</p>`}
 ${content}
