@@ -241,6 +241,8 @@ dialog .close { position: absolute; right: 0; top: 0; }
 .columns .big { display: block; margin-bottom: 20px; font-weight: 600; font-size: 28px; line-height: 34px; color: var(--bronze); }
 .columns .btn { margin-top: 30px; padding: 11px 28px; border: 2px solid var(--bronze); font-weight: 500; font-size: 15px; color: var(--bronze); background: none; }
 .columns .btn:hover { color: #fff; background: var(--bronze); }
+.legal p { display: flex; justify-content: space-between; gap: 20px; }
+.legal a:hover { color: var(--bronze); }
 .legal { padding: 18px 0; font-size: 14px; background: var(--coal); }
 
 /* Smaller laptops: keeps the shortcuts off the person in the banner */

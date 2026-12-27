@@ -1,0 +1,11 @@
+{
+  "name": "tf-carpentry",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test",
+    "password": "node server/password.js"
+  }
+}

@@ -1,0 +1,120 @@
+// Serves the site and the owner's dashboard. Start it with: npm start
+import { createHash } from 'node:crypto'
+import { readFileSync, readdirSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { extname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import * as auth from './auth.js'
+import * as panel from './panel.js'
+import { fill } from './views.js'
+
+const { ADMIN_EMAIL, ADMIN_HASH, PORT = 3000 } = process.env
+if (!ADMIN_EMAIL || !ADMIN_HASH) throw new Error('ADMIN_EMAIL and ADMIN_HASH are missing. "npm run password" makes a hash.')
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const HTML = 'text/html; charset=utf-8'
+const TYPES = { '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2' }
+
+// Only the files listed here can be downloaded
+const files = new Map()
+const publish = (path, file, cache) => TYPES[extname(file)] && files.set(path, { type: TYPES[extname(file)], body: readFileSync(ROOT + file), cache })
+for (const name of ['style.css', 'script.js']) publish(`/${name}`, name, 'no-cache')
+for (const name of ['panel.css']) publish(`/${name}`, `server/${name}`, 'no-cache')
+for (const folder of ['images', 'fonts']) for (const name of readdirSync(ROOT + folder)) publish(`/${folder}/${name}`, `${folder}/${name}`, 'public, max-age=86400')
+const pages = Object.fromEntries(['index', 'about', 'gallery', 'faq'].map(name => [name, readFileSync(`${ROOT}${name}.html`, 'utf8')]))
+
+const html = (body, status = 200) => ({ status, type: HTML, body })
+const say = (status, body) => ({ status, type: 'text/plain; charset=utf-8', body })
+const go = (to, cookie) => ({ status: 303, headers: { Location: to, ...cookie && { 'Set-Cookie': cookie } } })
+
+const page = name => ({ type: HTML, cache: 'no-cache', body: fill(pages[name], 'login', '<a href="login" rel="nofollow">Login</a>') })
+
+const read = async (req, limit) => {
+  const parts = []
+  let size = 0
+  for await (const part of req) {
+    size += part.length
+    if (size > limit) throw Object.assign(new Error('Too large'), { status: 413 })
+    parts.push(part)
+  }
+  return Buffer.concat(parts)
+}
+const form = async req => Object.fromEntries(new URLSearchParams((await read(req, 20_000)).toString()))
+
+// shortcut: counted in memory, a restart clears it, move it to the database if there is ever more than one server
+const attempts = new Map()
+const tooMany = (key, max, minutes) => {
+  const recent = (attempts.get(key) ?? []).filter(time => time > Date.now() - minutes * 60_000)
+  if (recent.length >= max) return true
+  attempts.set(key, [...recent, Date.now()])
+  return false
+}
+setInterval(() => attempts.forEach((times, key) => { if (times.at(-1) < Date.now() - 3_600_000) attempts.delete(key) }), 600_000).unref()
+const visitor = req => req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress
+
+const cookie = (req, { token, seconds }) =>
+  `session=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`
+
+const routes = {
+  'GET /': () => page('index'),
+  'GET /index.html': () => page('index'),
+  'GET /about.html': () => page('about'),
+  'GET /gallery.html': () => page('gallery'),
+  'GET /faq.html': () => page('faq'),
+
+  'GET /login': req => auth.signedIn(req) ? go('/admin') : html(panel.login()),
+  'POST /login': async req => {
+    const key = `login ${visitor(req)}`
+    if (tooMany(key, 8, 15)) return html(panel.login('Muitas tentativas. Espere 15 minutos e tente de novo.'), 429)
+    const { email = '', password = '' } = await form(req)
+    const right = await auth.rightPassword(password)
+    if (!right || email.trim().toLowerCase() !== ADMIN_EMAIL.toLowerCase()) return html(panel.login('E-mail ou senha errados.', email), 401)
+    attempts.delete(key)
+    return go('/admin', cookie(req, auth.signIn()))
+  },
+  'POST /logout': req => {
+    auth.signOut(req)
+    return go('/login', cookie(req, { token: '', seconds: 0 }))
+  },
+
+  'GET /admin': () => go('/admin/password'),
+  'GET /admin/password': (req, query) => html(panel.password('', query.has('ok') ? 'Senha trocada.' : '')),
+  'POST /admin/password': async req => {
+    const { current = '', next = '', again = '' } = await form(req)
+    if (!await auth.rightPassword(current)) return html(panel.password('A senha atual está errada.'), 400)
+    if (next.length < 10 || next.length > 100) return html(panel.password('A senha nova precisa ter de 10 a 100 caracteres.'), 400)
+    if (next !== again) return html(panel.password('As duas senhas novas não são iguais.'), 400)
+    await auth.setPassword(next)
+    return go('/admin/password?ok', cookie(req, auth.signIn()))
+  },
+}
+
+const respond = async req => {
+  const url = URL.parse(req.url, 'http://site')
+  if (!url) return say(400, 'Bad request')
+  const { origin, host } = req.headers
+  const method = req.method === 'HEAD' ? 'GET' : req.method
+  if (method === 'POST' && origin && origin !== `https://${host}` && origin !== `http://${host}`) return say(403, 'Blocked')
+  if (url.pathname.startsWith('/admin') && !auth.signedIn(req)) return go('/login')
+  const file = method === 'GET' && files.get(url.pathname)
+  return file || (await routes[`${method} ${url.pathname}`]?.(req, url.searchParams) ?? html('<!doctype html><title>Page not found</title><p>Page not found. <a href="/">Go to the home page</a>', 404))
+}
+
+const SECURITY = {
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Strict-Transport-Security': 'max-age=31536000',
+  'X-Content-Type-Options': 'nosniff',
+}
+
+export const server = createServer(async (req, res) => {
+  const { status = 200, type, body = '', cache = 'no-store', headers } = await respond(req).catch(error => {
+    if (!error.status) console.error(error)
+    return say(error.status ?? 500, error.status ? error.message : 'Something went wrong. Please try again.')
+  })
+  const etag = cache !== 'no-store' && `"${createHash('sha1').update(body).digest('base64url')}"`
+  const same = etag && req.headers['if-none-match'] === etag
+  res.writeHead(same ? 304 : status, { ...SECURITY, 'Cache-Control': cache, ...type && { 'Content-Type': type }, ...etag && { ETag: etag }, ...headers })
+  res.end(same ? undefined : body)
+})
+server.listen(PORT, () => console.log(`http://localhost:${server.address().port}`))

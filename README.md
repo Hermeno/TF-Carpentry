@@ -1,8 +1,22 @@
 # TF-Carpentry
 
-Site da TF Carpentry, em Waterbury, Connecticut. HTML, CSS e JavaScript puros, sem instalação: basta abrir `index.html`.
+Site da TF Carpentry, em Waterbury, Connecticut, com login e painel para o dono.
 
-- **Fotos da galeria:** cada tipo de trabalho tem a sua seção em `gallery.html`. Troque os arquivos em `images/` por outros com o mesmo nome (960 x 640, formato WebP; a miniatura `thumb-` tem 300 x 200) e acerte a legenda.
+## O site
+
+HTML, CSS e JavaScript puros: `index.html`, `about.html`, `gallery.html` e `faq.html`.
+
 - **Fotos atuais:** são do Pexels e do Unsplash, com uso comercial livre, e servem de exemplo até chegarem as da empresa.
-- **Formulário:** abre o email do visitante já preenchido para tiagodomingos230@gmail.com.
 - **Fonte:** Poppins, com a licença em `fonts/OFL.txt`.
+
+## O servidor
+
+Fica em `server/`, em Node 24, sem nada para instalar. Serve o site e o painel, que abre em `/login`.
+
+1. `npm run password` cria uma senha e o código `ADMIN_HASH` dela.
+2. `ADMIN_EMAIL=... ADMIN_HASH=... npm start` abre em http://localhost:3000.
+3. `npm test` confere tudo.
+
+- `ADMIN_EMAIL` e `ADMIN_HASH`: login do painel. Ficam só no servidor, nunca neste repositório, que é público.
+- `DATA_DIR`: pasta onde o servidor guarda os dados. Tem de ficar num disco que não se apaga.
+- **Perdeu a senha?** Rode `npm run password` outra vez e troque o `ADMIN_HASH` no servidor.
