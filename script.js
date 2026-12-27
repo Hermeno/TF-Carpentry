@@ -20,7 +20,7 @@ if (query && found) {
   if (hits.length) {
     questions.forEach(d => { d.hidden = !hits.includes(d) })
     hits[0].open = true
-    found.innerHTML = 'Showing answers for “<b></b>”. <a href="faq.html">See all questions</a>'
+    found.innerHTML = 'Showing answers for “<b></b>.” <a href="faq.html">See all questions</a>'
   } else {
     found.innerHTML = 'Nothing here about “<b></b>” yet. <a href="index.html#contact">Send us your question</a>'
   }
@@ -28,32 +28,17 @@ if (query && found) {
   found.hidden = false
 }
 
-// Gallery: tabs. The service cards link straight to one, like gallery.html#decks
-const tiles = $$('.grid a')
-const tabs = $$('.tabs button')
-tabs.forEach(tab => tab.addEventListener('click', () => {
-  tabs.forEach(t => t.setAttribute('aria-pressed', t === tab))
-  tiles.forEach(t => { t.hidden = tab.value !== 'all' && t.dataset.cat !== tab.value })
-}))
-const openTab = () => tabs.find(t => t.value === location.hash.slice(1))?.click()
-addEventListener('hashchange', openTab)
-openTab()
-
 // Gallery: enlarged photo
 const box = $('dialog')
 if (box) {
+  const tiles = $$('.grid a')
   let current
   const show = tile => {
     current = tile
-    const thumb = $('img', tile)
     $('img', box).src = tile.href
-    $('img', box).alt = thumb.alt
-    $('p', box).textContent = thumb.alt
+    $('p', box).textContent = tile.textContent
   }
-  const step = n => {
-    const visible = tiles.filter(t => !t.hidden)
-    show(visible.at((visible.indexOf(current) + n) % visible.length))
-  }
+  const step = n => show(tiles.at((tiles.indexOf(current) + n) % tiles.length))
   tiles.forEach(t => t.addEventListener('click', e => {
     e.preventDefault()
     show(t)
