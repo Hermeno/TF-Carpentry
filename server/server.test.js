@@ -126,7 +126,11 @@ test('works without JavaScript and pages through old requests', async () => {
   const first = await (await get('/admin', cookie)).text(), older = /href="(\/admin\?before=\d+)"/.exec(first)[1]
   assert.match(first, /Number 51/)
   assert.doesNotMatch(first, /Number 1</)
-  assert.match(await (await get(older, cookie)).text(), /Number 1</)
+  const old = await (await get(older, cookie)).text(), before = older.match(/\d+/)[0]
+  assert.match(old, /Number 1</)
+  const reading = await (await get(/href="([^"]+)"[^>]*>\s*<strong>Number 1</.exec(old)[1], cookie)).text()
+  assert.match(reading, new RegExp(`href="/admin\\?before=${before}">Voltar à lista`))
+  assert.doesNotMatch(reading, /Number 51/, 'the old list stays open')
 })
 
 const image = name => readFileSync(new URL(`../images/${name}.webp`, import.meta.url))

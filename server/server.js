@@ -110,8 +110,8 @@ const routes = {
 
   'GET /admin': (req, query) => {
     const open = query.has('id') && requests.open(Number(query.get('id')))
-    const list = requests.list(Number(query.get('before')) || Number.MAX_SAFE_INTEGER)
-    return html(panel.requests(list, open, query.has('deleted') ? 'Pedido apagado.' : ''))
+    const before = Number(query.get('before')) || ''
+    return html(panel.requests(requests.list(before || Number.MAX_SAFE_INTEGER), open, before, query.has('deleted') ? 'Pedido apagado.' : ''))
   },
   'POST /admin/request/delete': (req, query) => {
     requests.remove(Number(query.get('id')))

@@ -28,6 +28,7 @@ h1 { font-weight: 600; font-size: 28px; line-height: 38px; color: var(--wood); }
 .btn:hover { background: var(--wood); }
 label { display: block; font-weight: 500; font-size: 14px; }
 input, select { display: block; width: 100%; height: 48px; margin-top: 6px; padding: 0 14px; border: 1px solid rgb(100 59 33 / .55); font-weight: 400; font-size: 15px; background: #fff; }
+select { appearance: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3E%3Cpath d='M0 0h8L4 5Z' fill='%23643b21'/%3E%3C/svg%3E") right 14px center / 8px no-repeat #fff; }
 input:focus, select:focus { border-color: var(--walnut); }
 .error, .message, .note { padding: 11px 16px; border-left: 4px solid var(--bronze); background: var(--ivory); }
 
@@ -54,7 +55,7 @@ input:focus, select:focus { border-color: var(--walnut); }
 .fields { display: grid; gap: 20px; max-width: 400px; }
 .fields .btn { justify-self: start; }
 
-.panel nav b { min-width: 24px; padding: 0 7px; text-align: center; font-weight: 600; font-size: 13px; background: var(--bronze); }
+.panel nav b { min-width: 24px; padding: 0 7px; text-align: center; font-weight: 600; font-size: 13px; color: var(--wood); background: var(--bronze); }
 
 /* Requests: the list and the one being read */
 .mail { display: grid; grid-template-columns: 340px 1fr; min-height: calc(100vh - 146px); border: 1px solid var(--beige); }
@@ -67,7 +68,7 @@ input:focus, select:focus { border-color: var(--walnut); }
 .mail li .new strong::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 8px; background: var(--bronze); }
 .mail time, .mail li span, article > p { font-size: 13px; color: var(--soft); }
 .mail li span { grid-column: 1 / -1; overflow-wrap: anywhere; }
-.empty { place-self: center; padding: 60px 20px; color: var(--soft); }
+.empty { place-self: start center; padding: 60px 20px; color: var(--soft); }
 article { min-width: 0; padding: 26px 32px 32px; }
 article h2 { font-weight: 600; font-size: 22px; line-height: 32px; overflow-wrap: anywhere; color: var(--wood); }
 .back { display: none; }
@@ -103,6 +104,10 @@ button:disabled { opacity: .6; cursor: default; }
 main > .actions { max-width: 620px; padding-top: 18px; border-top: 1px solid var(--beige); }
 
 @media (max-width: 1099px) {
+  .mail { grid-template-columns: 1fr; min-height: 0; }
+  .mail ul { border-right: 0; }
+  .mail.reading ul, .mail:not(.reading) .empty { display: none; }
+  .back { display: block; margin-bottom: 14px; }
   .photo { grid-template-columns: 1fr; gap: 25px; }
 }
 
@@ -119,11 +124,7 @@ main > .actions { max-width: 620px; padding-top: 18px; border-top: 1px solid var
   .panel > header :is(nav a, nav + a, button) { width: auto; padding: 10px 12px; border: 0; border-bottom: 4px solid transparent; white-space: nowrap; }
   .panel nav [aria-current] { border-color: var(--bronze); }
   .panel main { padding: 25px 15px 40px; }
-  .mail { grid-template-columns: 1fr; min-height: 0; }
   dl { grid-template-columns: 82px 1fr; }
-  .mail ul { border-right: 0; }
-  .mail.reading ul, .mail:not(.reading) .empty { display: none; }
-  .back { display: block; margin-bottom: 14px; }
   article { padding: 20px 18px 25px; }
   .photos { grid-template-columns: 1fr 1fr; gap: 18px 14px; }
 }

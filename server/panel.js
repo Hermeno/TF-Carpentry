@@ -43,7 +43,7 @@ const frame = (path, title, content, message = '') => `${head(title)}
     <form method="post" action="/logout"><button>Sair</button></form>
   </header>
   <main>
-    ${trial ? '<p class="note">Versão de teste: os pedidos e as fotos se apagam quando o servidor fica parado.</p>' : ''}
+    ${trial ? '<p class="note">Versão de teste: quando o servidor fica parado, os pedidos e as fotos se apagam e a senha volta a ser a primeira.</p>' : ''}
     <h1>${title}</h1>
     ${message && `<p class="message" role="status">${message}</p>`}
 ${content}
@@ -61,8 +61,8 @@ export const password = (error = '', message = '') => frame('/admin/password', '
 
 const when = (at, style) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/New_York', timeStyle: 'short', dateStyle: style }).format(new Date(at))
 
-const details = r => `<article>
-        <p class="back"><a href="/admin">Voltar à lista</a></p>
+const details = (r, before) => `<article>
+        <p class="back"><a href="/admin${before && `?before=${before}`}">Voltar à lista</a></p>
         <h2>${esc(r.name)}</h2>
         <p>Recebido em ${when(r.at, 'long')}, horário de Connecticut</p>
         <dl>
@@ -78,14 +78,14 @@ const details = r => `<article>
         </div>
       </article>`
 
-export const requests = (list, open, message) => frame('/admin', 'Pedidos', list.length || open ? `    <div class="mail${open ? ' reading' : ''}">
+export const requests = (list, open, before, message) => frame('/admin', 'Pedidos', list.length || open ? `    <div class="mail${open ? ' reading' : ''}">
       <ul>
-        ${list.slice(0, 50).map(r => `<li><a href="/admin?id=${r.id}"${r.id === open?.id ? ' aria-current="true"' : ''}${r.seen ? '' : ' class="new"'}>
+        ${list.slice(0, 50).map(r => `<li><a href="/admin?id=${r.id}${before && `&before=${before}`}"${r.id === open?.id ? ' aria-current="true"' : ''}${r.seen ? '' : ' class="new"'}>
           <strong>${esc(r.name)}</strong> <time datetime="${r.at}">${when(r.at, 'short')}</time>
           <span>${esc(r.work)}, ${esc(r.town)}</span></a></li>`).join('\n        ')}
         ${list.length > 50 ? `<li><a href="/admin?before=${list[49].id}">Ver pedidos mais antigos</a></li>` : ''}
       </ul>
-      ${open ? details(open) : '<p class="empty">Escolha um pedido para ler.</p>'}
+      ${open ? details(open, before) : '<p class="empty">Escolha um pedido para ler.</p>'}
     </div>` : `    <p>Nenhum pedido ainda. Quando alguém preencher o formulário do site, o pedido aparece aqui.</p>`, message)
 
 export const gallery = (photos, message) => frame('/admin/gallery', 'Galeria', Object.entries(SECTIONS).map(([id, name]) => {

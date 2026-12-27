@@ -66,12 +66,13 @@ if (form) {
     button.disabled = true
     button.textContent = 'Salvando…'
     try {
-      const files = pick.files.length ? await Promise.all(form.dataset.sizes.split(' ').map(make)) : []
+      const files = image ? await Promise.all(form.dataset.sizes.split(' ').map(make)) : []
       const fields = new URLSearchParams(new FormData(form))
       fields.set('sizes', files.map(file => file.size))
       const answer = await fetch(`${form.getAttribute('action')}&${fields}`, { method: 'POST', body: new Blob(files) })
-      if (!answer.ok) throw new Error(await answer.text())
-      location.href = answer.redirected ? answer.url : form.dataset.back + (fields.get('place') ?? '')
+      if (answer.redirected) throw new Error('Sua sessão terminou e nada foi salvo. Entre de novo em outra aba e clique em Salvar aqui.')
+      if (!answer.ok) throw new Error(answer.status === 400 ? await answer.text() : 'Não deu para salvar agora. Tente de novo.')
+      location.href = form.dataset.back + (fields.get('place') ?? '')
     } catch (problem) {
       say(problem instanceof TypeError ? 'Sem conexão com o servidor. Tente de novo.' : problem.message)
       button.disabled = false
