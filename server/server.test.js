@@ -52,6 +52,14 @@ test('blocks password guessing', async () => {
   assert.ok(await enter(), 'other connections still get in')
 })
 
+test('counts every address of one IPv6 connection together, and limits the change of password too', async () => {
+  for (let i = 0; i < 8; i++) assert.equal((await post('/login', { email: 'owner@example.com', password: 'guess' }, { ip: `2001:db8:1:2:${i}::1` })).status, 401)
+  assert.equal((await post('/login', { email: 'owner@example.com', password: PASSWORD }, { ip: '2001:db8:1:2:ffff::1' })).status, 429)
+  const cookie = await enter(), guess = { current: 'guess', next: PASSWORD, again: PASSWORD }
+  for (let i = 0; i < 8; i++) assert.equal((await post('/admin/password', guess, { cookie, ip: '10.0.0.5' })).status, 400)
+  assert.equal((await post('/admin/password', guess, { cookie, ip: '10.0.0.5' })).status, 429)
+})
+
 test('refuses forms sent from another site', async () => {
   const cookie = await enter()
   assert.equal((await post('/logout', {}, { cookie, origin: 'https://example.net' })).status, 403)
@@ -70,8 +78,10 @@ test('changes the password and closes the other sessions', async () => {
   assert.equal((await get('/admin/password', answer.headers.get('set-cookie').split(';')[0])).status, 200)
   assert.equal(await enter(), undefined, 'the old password stops working')
   assert.ok(await enter(next))
+  const stranger = await enter(next)
   process.env.ADMIN_HASH = await auth.hash(PASSWORD)
   assert.ok(await enter(), 'a new ADMIN_HASH resets the password')
+  assert.equal((await get('/admin', stranger)).status, 303, 'and closes the sessions that were open')
 })
 
 const joe = { name: 'Joe <b>O’Neil</b> & Sons', email: 'joe@example.com', phone: '203-555-0100', town: 'Naugatuck', work: 'Deck or porch', details: 'Line one\nLine "two"' }
@@ -90,6 +100,10 @@ test('a request from the site shows up in the dashboard', async () => {
   assert.equal((await post('/admin/request/delete?id=1', {})).headers.get('location'), '/login', 'only the owner deletes')
   assert.equal((await post('/admin/request/delete?id=1', {}, { cookie })).status, 303)
   assert.match(await (await get('/admin?id=1', cookie)).text(), /Nenhum pedido ainda/)
+  await post('/requests', { ...joe, details: 'x'.repeat(499) + '\r\n' + 'x'.repeat(500) }, { ip: '10.0.0.6' }).then(answer => assert.equal(answer.status, 200, 'a line break counts once'))
+  await post('/admin/request/delete?id=1', {}, { cookie })
+  assert.match(await (await get('/admin?id=2', cookie)).text(), /203-555-0100/, 'an old page can not delete the next request')
+  await post('/admin/request/delete?id=2', {}, { cookie })
 })
 
 test('refuses incomplete, oversized and automatic requests', async () => {
@@ -106,8 +120,8 @@ test('refuses incomplete, oversized and automatic requests', async () => {
 test('works without JavaScript and pages through old requests', async () => {
   const cookie = await enter()
   const answer = await post('/requests', joe, { ip: '10.0.0.4', accept: 'text/html' })
-  assert.equal(answer.headers.get('location'), '/?sent#contact')
-  assert.match(await (await get('/?sent')).text(), /<p class="sent" role="status" tabindex="-1">/)
+  assert.equal(answer.headers.get('location'), '/?sent#sent')
+  assert.match(await (await get('/?sent')).text(), /<p class="sent" id="sent" role="status" tabindex="-1">/)
   for (let i = 0; i < 52; i++) await post('/requests', { ...joe, name: `Number ${i}` }, { ip: `10.0.1.${i}` })
   const first = await (await get('/admin', cookie)).text(), older = /href="(\/admin\?before=\d+)"/.exec(first)[1]
   assert.match(first, /Number 51/)
@@ -129,7 +143,7 @@ test('adds, replaces, moves and deletes gallery photos', async () => {
   const add = await send(`/admin/photo?place=decks&caption=${encodeURIComponent(caption)}`, [image('crew'), image('contact'), image('faq')], cookie)
   assert.equal(add.status, 200)
   const page = await (await get('/gallery.html')).text()
-  const [, id] = /\/photos\/(\d+)-tile\?v=1"[^>]*>Deck &lt;i&gt;\$&amp; \$1&lt;\/i&gt; &amp; &quot;stairs&quot;</.exec(page)
+  const [, id, version] = /\/photos\/(\d+)-tile\?v=(\d+)"[^>]*>Deck &lt;i&gt;\$&amp; \$1&lt;\/i&gt; &amp; &quot;stairs&quot;</.exec(page)
   assert.equal((await captions()).indexOf(page.match(/Deck &lt;i[^<]*/)[0]), 6, 'goes to the end of its section')
   for (const [size, name] of [['full', 'crew'], ['tile', 'contact'], ['thumb', 'faq']]) {
     const file = await get(`/photos/${id}-${size}?v=1`)
@@ -138,17 +152,22 @@ test('adds, replaces, moves and deletes gallery photos', async () => {
   }
 
   await post(`/admin/photo/cover?id=${id}`, {}, { cookie })
-  assert.match(await (await get('/')).text(), new RegExp(`gallery.html#decks"><img src="/photos/${id}-tile\\?v=1"`))
+  assert.match(await (await get('/')).text(), new RegExp(`gallery.html#decks"><img src="/photos/${id}-tile\\?v=${version}"`))
 
   assert.equal((await send(`/admin/photo?id=${id}&place=exteriors&caption=Moved`, [image('team'), image('team'), image('team')], cookie)).status, 200)
   assert.equal((await captions()).at(-1), 'Moved')
-  assert.match(await (await get('/gallery.html')).text(), new RegExp(`/photos/${id}-full\\?v=2`))
+  assert.match(await (await get('/gallery.html')).text(), new RegExp(`/photos/${id}-full\\?v=${Number(version) + 1}`))
   assert.equal((await post(`/admin/photo?id=${id}&place=exteriors&caption=Only+words`, {}, { cookie })).status, 200)
   assert.deepEqual(Buffer.from(await (await get(`/photos/${id}-full?v=2`)).arrayBuffer()), image('team'))
 
   await post(`/admin/photo/delete?id=${id}`, {}, { cookie })
   assert.deepEqual(await captions(), before)
   assert.equal((await get(`/photos/${id}-full?v=2`)).status, 404)
+  assert.equal((await post(`/admin/photo?id=${id}&place=decks&caption=Gone`, {}, { cookie })).status, 400, 'an old page can not edit it')
+  await send('/admin/photo?place=decks&caption=Next', [image('crew'), image('contact'), image('faq')], cookie)
+  const [, next] = /\/photos\/(\d+)-tile\?v=\d+"[^>]*>Next</.exec(await (await get('/gallery.html')).text())
+  assert.notEqual(next, id, 'an old page can not delete the next one')
+  await post(`/admin/photo/delete?id=${next}`, {}, { cookie })
 })
 
 test('replaces a fixed photo of the pages and goes back to the original', async () => {

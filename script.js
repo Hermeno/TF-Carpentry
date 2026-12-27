@@ -70,7 +70,7 @@ form?.addEventListener('submit', async e => {
     form.reset()
     return say($('.sent', form))
   }
-  if (reply.status === 400 || reply.status === 429) {
+  if (reply.status === 400) {
     $('.retry', form).textContent = await reply.text()
     return say($('.retry', form))
   }

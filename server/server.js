@@ -67,7 +67,8 @@ const tooMany = (key, max, minutes) => {
   return false
 }
 setInterval(() => attempts.forEach((times, key) => { if (times.at(-1) < Date.now() - 3_600_000) attempts.delete(key) }), 600_000).unref()
-const visitor = req => req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress
+// shortcut: one IPv6 connection owns the first four groups, addresses that shorten them with :: still count apart
+const visitor = req => (req.headers['cf-connecting-ip'] ?? String(req.socket.remoteAddress)).split(':', 4).join(':')
 
 // The same limits as the form on the home page
 const LIMITS = { name: 80, email: 120, phone: 30, town: 60, work: 60, details: 1000 }
@@ -84,12 +85,12 @@ const routes = {
 
   'POST /requests': async req => {
     const { website, ...sent } = await form(req)
-    const wanted = Object.fromEntries(Object.keys(LIMITS).map(key => [key, (sent[key] ?? '').trim()]))
+    const wanted = Object.fromEntries(Object.keys(LIMITS).map(key => [key, (sent[key] ?? '').replaceAll('\r\n', '\n').trim()]))
     const wrong = Object.entries(LIMITS).some(([key, max]) => !wanted[key] || wanted[key].length > max) || !/^[^\s@]+@[^\s@]+$/.test(wanted.email)
     if (wrong) return say(400, 'Please fill in every field and check your email address.')
     if (tooMany(`request ${visitor(req)}`, 5, 60) || requests.today() >= 300) return say(429, 'We can’t take another request online right now. Please call (267) 345-3627.')
     if (!website) requests.add(wanted)          // only robots fill in the hidden "website" field
-    return req.headers.accept?.includes('text/html') ? go('/?sent#contact') : say(200, 'Saved')       // a browser without JavaScript asks for a page
+    return req.headers.accept?.includes('text/html') ? go('/?sent#sent') : say(200, 'Saved')       // a browser without JavaScript asks for a page
   },
 
   'GET /login': req => auth.signedIn(req) ? go('/admin') : html(panel.login()),
@@ -128,7 +129,7 @@ const routes = {
     if (!id && !images) return say(400, 'Escolha uma foto.')
     if (!id) photos.add(place, caption, images)
     else {
-      photos.change(id, place, caption)
+      if (!photos.change(id, place, caption).changes) return say(400, 'Esta foto já foi apagada.')
       if (images) photos.replace(id, images)
     }
     return say(200, 'Saved')
@@ -149,7 +150,7 @@ const routes = {
     if (!Object.hasOwn(panel.SPOTS, name) || alt.length > 150) return say(400, 'Essa descrição não serve.')
     const images = await readImages(req, query.get('sizes'), 1)
     if (images) spots.put(name, alt, images[0])
-    else if (!spots.describe(name, alt).changes) return say(400, 'Escolha uma foto.')
+    else if (!spots.describe(name, alt).changes) return say(400, 'Para salvar, escolha uma foto sua em “Trocar a foto”.')
     return say(200, 'Saved')
   },
   'POST /admin/spot/original': (req, query) => {
@@ -159,8 +160,11 @@ const routes = {
 
   'GET /admin/password': (req, query) => html(panel.password('', query.has('ok') ? 'Senha trocada.' : '')),
   'POST /admin/password': async req => {
+    const key = `password ${visitor(req)}`
+    if (tooMany(key, 8, 15)) return html(panel.password('Muitas tentativas. Espere 15 minutos e tente de novo.'), 429)
     const { current = '', next = '', again = '' } = await form(req)
     if (!await auth.rightPassword(current)) return html(panel.password('A senha atual está errada.'), 400)
+    attempts.delete(key)
     if (next.length < 10 || next.length > 100) return html(panel.password('A senha nova precisa ter de 10 a 100 caracteres.'), 400)
     if (next !== again) return html(panel.password('As duas senhas novas não são iguais.'), 400)
     await auth.setPassword(next)
@@ -196,7 +200,7 @@ const SECURITY = {
 export const server = createServer(async (req, res) => {
   const { status = 200, type, body = '', cache = 'no-store', headers } = await respond(req).catch(error => {
     if (!error.status) console.error(error)
-    return say(error.status ?? 500, error.status ? error.message : 'Something went wrong. Please try again.')
+    return say(error.status ?? 500, error.status ? error.message : /^\/(admin|log)/.test(req.url) ? 'Algo deu errado. Espere um pouco e tente de novo.' : 'Something went wrong. Please try again.')
   })
   const etag = cache !== 'no-store' && `"${createHash('sha1').update(body).digest('base64url')}"`
   const same = etag && req.headers['if-none-match']?.replace('W/', '') === etag       // proxies that compress the page add W/

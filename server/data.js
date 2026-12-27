@@ -12,11 +12,11 @@ db.exec(`
   create table if not exists setting (name text primary key, value text not null);
   create table if not exists session (token text primary key, expires integer not null);
   create table if not exists request (
-    id integer primary key, at text not null, seen integer not null default 0,
+    id integer primary key autoincrement, at text not null, seen integer not null default 0,
     name text not null, email text not null, phone text not null, town text not null, work text not null, details text not null
   );
   create table if not exists photo (
-    id integer primary key, place text not null, caption text not null, sort integer not null, version integer not null default 1,
+    id integer primary key autoincrement, place text not null, caption text not null, sort integer not null, version integer not null,
     full blob not null, tile blob not null, thumb blob not null
   );
   create table if not exists spot (name text primary key, alt text not null, version integer not null, image blob not null);
@@ -36,8 +36,9 @@ export const photos = {
   list: () => db.prepare('select id, place, caption, version from photo order by sort, id').all().map(({ version, ...photo }) =>
     ({ ...photo, full: `/photos/${photo.id}-full?v=${version}`, tile: `/photos/${photo.id}-tile?v=${version}`, thumb: `/photos/${photo.id}-thumb?v=${version}` })),
   file: (id, size) => db.prepare(`select ${{ full: 'full', tile: 'tile', thumb: 'thumb' }[size]} as body from photo where id = ?`).get(id)?.body,
+  // the first version is the time, so an address is never used twice: browsers keep each one for a year
   add: (place, caption, [full, tile, thumb]) =>
-    db.prepare('insert into photo (place, caption, sort, full, tile, thumb) values (?, ?, (select coalesce(max(sort), 0) + 1 from photo), ?, ?, ?)').run(place, caption, full, tile, thumb),
+    db.prepare('insert into photo (place, caption, sort, version, full, tile, thumb) values (?, ?, (select coalesce(max(sort), 0) + 1 from photo), ?, ?, ?, ?)').run(place, caption, Date.now(), full, tile, thumb),
   // a photo that moves to another section goes to the end of it
   change: (id, place, caption) =>
     db.prepare('update photo set caption = ?, sort = case when place = ? then sort else (select max(sort) + 1 from photo) end, place = ? where id = ?').run(caption, place, place, id),

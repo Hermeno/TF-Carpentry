@@ -4,7 +4,8 @@ import { db } from './data.js'
 
 const MONTH = 30 * 24 * 60 * 60
 const derive = promisify(scrypt)
-const sha = text => createHash('sha256').update(text).digest('hex')
+// The password is part of it, so a new password, also one set with ADMIN_HASH, closes every open session
+const sha = token => createHash('sha256').update(token + currentHash()).digest('hex')
 
 export const hash = async password => {
   const salt = randomBytes(16)
@@ -27,7 +28,6 @@ export const rightPassword = password => matches(password, currentHash())
 export const setPassword = async password => {
   const value = JSON.stringify({ hash: await hash(password), replaces: process.env.ADMIN_HASH })
   db.prepare("insert or replace into setting values ('password', ?)").run(value)
-  db.exec('delete from session')
 }
 
 export const signIn = () => {
