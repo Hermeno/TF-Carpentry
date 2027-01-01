@@ -11,6 +11,11 @@ HTML, CSS e JavaScript puros: `index.html`, `about.html`, `gallery.html` e `faq.
 - **Formulário:** o pedido fica guardado e aparece no painel, em Pedidos. Se o servidor não responder, abre o e-mail do visitante já preenchido, para o pedido não se perder.
 - **Fonte:** Poppins, com a licença em `fonts/OFL.txt`.
 
+## Onde está no ar
+
+- **Site:** https://tf-carpentry.onrender.com. São só os arquivos, sem servidor: abre sempre na hora, e o formulário abre o e-mail do visitante.
+- **Painel:** https://tf-carpentry.onrender.com/admin. O `admin.html` acorda o servidor, que no plano grátis desliga depois de 15 minutos sem visitas, e abre o painel.
+
 ## O servidor
 
 Fica em `server/`, em Node 24, sem nada para instalar. Serve o site e o painel, que abre em `/login`.

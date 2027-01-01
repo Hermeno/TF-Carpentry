@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Way into the dashboard. Its free server sleeps after 15 quiet minutes, so this page wakes it up and waits -->
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Painel | TF Carpentry</title>
+  <link rel="icon" href="/images/icon.png">
+  <link rel="stylesheet" href="/server/panel.css">
+  <style>
+    .line { height: 4px; background: var(--beige); }
+    .line::before { content: ''; display: block; height: 100%; background: var(--bronze); animation: fill 60s cubic-bezier(.2, .6, .4, 1) both; }
+    @keyframes fill { from { width: 0; } to { width: 96%; } }
+  </style>
+</head>
+<body class="login">
+  <a class="logo" href="/"><img src="/images/logo-white.png" alt="TF Carpentry" width="1099" height="426"></a>
+  <main>
+    <div class="fields">
+      <h1>Abrindo o painel</h1>
+      <p role="status">O servidor desliga quando ninguém usa o painel. Leva até 1 minuto para ligar.</p>
+      <div class="line"></div>
+      <p><a href="/">Voltar ao site</a></p>
+    </div>
+  </main>
+  <script>
+    const SERVER = 'https://tfcarpentry.onrender.com'
+    const giveUp = Date.now() + 180_000
+    // A picture only loads from the server itself, never from the waiting page Render puts in its place
+    const knock = () => Object.assign(new Image(), {
+      onload: () => location.replace(`${SERVER}/admin`),
+      onerror: () => {
+        if (Date.now() < giveUp) return setTimeout(knock, 2000)
+        document.querySelector('.line').remove()
+        document.querySelector('[role=status]').textContent = 'O painel não abriu. Espere um pouco e atualize a página.'
+      },
+      src: `${SERVER}/images/icon.png?${Date.now()}`,
+    })
+    knock()
+  </script>
+</body>
+</html>
