@@ -55,6 +55,7 @@ if (box) {
 }
 
 // Estimate request: saved on the site. If that fails, it opens in the visitor's email app so it isn't lost
+// The free site has no server, and Render answers 200 to any form there: only our server says "Saved"
 const form = $('.panel form')
 form?.addEventListener('submit', async e => {
   e.preventDefault()
@@ -66,7 +67,7 @@ form?.addEventListener('submit', async e => {
   button.disabled = true
   const reply = await fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)) }).catch(() => ({}))
   button.disabled = false
-  if (reply.ok) {
+  if (reply.ok && await reply.text() === 'Saved') {
     form.reset()
     return say($('.sent', form))
   }
