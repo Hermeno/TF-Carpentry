@@ -65,14 +65,15 @@ form?.addEventListener('submit', async e => {
   }
   const button = $('.btn', form)
   button.disabled = true
-  const reply = await fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)) }).catch(() => ({}))
+  const reply = await fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)) })
+    .then(async answer => ({ status: answer.status, text: await answer.text() })).catch(() => ({}))
   button.disabled = false
-  if (reply.ok && await reply.text() === 'Saved') {
+  if (reply.text === 'Saved') {
     form.reset()
     return say($('.sent', form))
   }
   if (reply.status === 400) {
-    $('.retry', form).textContent = await reply.text()
+    $('.retry', form).textContent = reply.text
     return say($('.retry', form))
   }
   const f = Object.fromEntries(new FormData(form))

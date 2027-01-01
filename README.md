@@ -14,7 +14,7 @@ HTML, CSS e JavaScript puros: `index.html`, `about.html`, `gallery.html` e `faq.
 ## Onde está no ar
 
 - **Site:** https://tf-carpentry.onrender.com. São só os arquivos, sem servidor: abre sempre na hora, e o formulário abre o e-mail do visitante.
-- **Painel:** https://tf-carpentry.onrender.com/admin. O `admin.html` acorda o servidor, que no plano grátis desliga depois de 15 minutos sem visitas, e abre o painel.
+- **Painel:** https://tf-carpentry.onrender.com/admin. O `admin.html` acorda o servidor, que no plano grátis desliga depois de 15 minutos sem visitas, e abre o painel. Por enquanto é só para teste: as fotos e os pedidos do painel são os da cópia em https://tfcarpentry.onrender.com, não os do site, e se apagam quando o servidor desliga.
 
 ## O servidor
 

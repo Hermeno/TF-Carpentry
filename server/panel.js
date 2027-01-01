@@ -43,7 +43,7 @@ const frame = (path, title, content, message = '') => `${head(title)}
     <form method="post" action="/logout"><button>Sair</button></form>
   </header>
   <main>
-    ${trial ? '<p class="note">Versão de teste: quando o servidor fica parado, os pedidos e as fotos se apagam e a senha volta a ser a primeira.</p>' : ''}
+    ${trial ? '<p class="note">Versão de teste: as mudanças aparecem só em “Ver o site”. Depois de 15 minutos sem visitas, os pedidos e as fotos se apagam e a senha volta a ser a primeira.</p>' : ''}
     <h1>${title}</h1>
     ${message && `<p class="message" role="status">${message}</p>`}
 ${content}
